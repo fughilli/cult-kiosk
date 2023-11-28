@@ -1,6 +1,7 @@
 import pygame
 import qrcode
 import dataclasses
+import time
 from io import BytesIO
 
 from rules_python.python import runfiles
@@ -13,18 +14,94 @@ VERSION_TEXT = "daemonic-v.66.6+g93a81b9"
 QR_PAYLOAD = "https://digi.cult/enroll"
 
 
+@dataclasses.dataclass
+class State:
+    dt: float
+
+
+state = State(dt=0.0)
+
+
 class Scene:
-    def __init__(self, screen):
+    def __init__(self, screen, draw_rate=500000):
+        self.draw_rate = draw_rate
         self.screen = screen
+        self.elements = []
+
+    def reset(self):
+        for element in self.elements:
+            element.reset()
+
+    def draw_gradient_background(self) -> pygame.Surface:
+        total_surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        top_color = (0, 0, 255)  # Blue
+        bottom_color = (0, 0, 0)  # Black
+
+        for i in range(total_surface.get_height()):
+            color = [
+                top_color[j] + (bottom_color[j] - top_color[j]) * i /
+                total_surface.get_height() for j in range(3)
+            ]
+            pygame.draw.line(total_surface, color, (0, i),
+                             (total_surface.get_width(), i))
+        return total_surface
+
+    def draw_text(self, text, font, color, shadow_depth=2) -> pygame.Surface:
+        text_surface = font.render(text, True, color)
+        size = text_surface.get_size()
+        total_surface = pygame.Surface(
+            (size[0] + shadow_depth, size[1] + shadow_depth), pygame.SRCALPHA)
+        if shadow_depth > 0:
+            shadow_surface = font.render(text, True, (0, 0, 0))
+            total_surface.blit(shadow_surface, (shadow_depth, shadow_depth))
+        total_surface.blit(text_surface, (0, 0))
+        return total_surface
+
+    def draw_element(self, element):
+        # Calculate the number of lines to draw based on the tween progress
+        if not element.is_tweening:
+            if element.tween_progress != 0:
+                self.screen.blit(element.surface, element.position)
+            return
+
+        lines_to_draw = int(element.tween_progress *
+                            element.surface.get_height())
+        if lines_to_draw > 0:
+            cropped_surface = element.surface.subsurface(
+                (0, 0, element.surface.get_width(), lines_to_draw))
+            self.screen.blit(cropped_surface, element.position)
+
+        # Update the tween progress
+        resolution = element.surface.get_width() * element.surface.get_height()
+        element.tween_progress += self.draw_rate * state.dt / resolution  # Adjust the rate here
+
+        # Check if the element is fully drawn
+        if element.tween_progress >= 1:
+            element.tween_progress = 1
+            element.is_tweening = False
+            self.start_drawing_next_element()
+
+    def start_drawing_next_element(self):
+        for i, element in enumerate(self.elements):
+            if element.tween_progress < 1:
+                self.elements[i].is_tweening = True
+                break
 
     def draw(self):
-        pass
+        for element in self.elements:
+            self.draw_element(element)
 
 
 @dataclasses.dataclass
 class Element:
     surface: pygame.Surface
     position: tuple[int, int]
+    tween_progress: float = 0  # 0 means not started, 1 means completed
+    is_tweening: bool = False  # To track if the element is currently being drawn
+
+    def reset(self):
+        self.tween_progress = 0
+        self.is_tweening = False
 
 
 class IdleScene(Scene):
@@ -58,6 +135,9 @@ class IdleScene(Scene):
         self.elements.append(
             Element(surface=self.generate_qr_code(payload), position=position))
 
+        if self.elements:
+            self.elements[0].is_tweening = True
+
     def generate_qr_code(self, payload):
         # Generate QR code
         qr = qrcode.QRCode(
@@ -79,34 +159,11 @@ class IdleScene(Scene):
         # Create a Pygame image from the QR code
         return pygame.image.fromstring(data, size, mode)
 
-    def draw_gradient_background(self) -> pygame.Surface:
-        total_surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
-        top_color = (0, 0, 255)  # Blue
-        bottom_color = (0, 0, 0)  # Black
 
-        for i in range(total_surface.get_height()):
-            color = [
-                top_color[j] + (bottom_color[j] - top_color[j]) * i /
-                total_surface.get_height() for j in range(3)
-            ]
-            pygame.draw.line(total_surface, color, (0, i),
-                             (total_surface.get_width(), i))
-        return total_surface
-
-    def draw_text(self, text, font, color, shadow_depth=2) -> pygame.Surface:
-        text_surface = font.render(text, True, color)
-        size = text_surface.get_size()
-        total_surface = pygame.Surface(
-            (size[0] + shadow_depth, size[1] + shadow_depth), pygame.SRCALPHA)
-        if shadow_depth > 0:
-            shadow_surface = font.render(text, True, (0, 0, 0))
-            total_surface.blit(shadow_surface, (shadow_depth, shadow_depth))
-        total_surface.blit(text_surface, (0, 0))
-        return total_surface
-
-    def draw(self):
-        for element in self.elements:
-            self.screen.blit(element.surface, element.position)
+class GifScene(Scene):
+    def __init__(self, screen, gif_path):
+        super().__init__(screen)
+        self.gif_path = gif_path
 
 
 if __name__ == "__main__":
@@ -120,10 +177,17 @@ if __name__ == "__main__":
     screen = pygame.display.set_mode(resolution)  #, pygame.FULLSCREEN)
 
     # Create an instance of IdleScene with a payload
-    current_scene = IdleScene(screen, QR_PAYLOAD)
+    scenes = {
+        "idle": IdleScene(screen, QR_PAYLOAD),
+        "communicating": GifScene(screen, "communicating.gif"),
+        "place_finger": GifScene(screen, "place_finger.gif"),
+    }
+
+    current_scene = scenes["idle"]
 
     # Main loop
     running = True
+    last_frame_time = time.time()
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -138,6 +202,10 @@ if __name__ == "__main__":
 
         # Update the display
         pygame.display.flip()
+
+        current_time = time.time()
+        state.dt = current_time - last_frame_time
+        last_frame_time = current_time
 
     # Quit Pygame
     pygame.quit()
