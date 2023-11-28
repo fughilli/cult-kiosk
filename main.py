@@ -1,6 +1,16 @@
 import pygame
 import qrcode
+import dataclasses
 from io import BytesIO
+
+from rules_python.python import runfiles
+
+r = runfiles.Create()
+
+FONT_NAME = r.Rlocation("cult-kiosk/PixelOperator8.ttf")
+TITLE_TEXT = "DigiCult® Enrollment System"
+VERSION_TEXT = "daemonic-v.66.6+g93a81b9"
+QR_PAYLOAD = "https://digi.cult/enroll"
 
 
 class Scene:
@@ -11,10 +21,42 @@ class Scene:
         pass
 
 
+@dataclasses.dataclass
+class Element:
+    surface: pygame.Surface
+    position: tuple[int, int]
+
+
 class IdleScene(Scene):
     def __init__(self, screen, payload):
         super().__init__(screen)
-        self.qr_image = self.generate_qr_code(payload)
+        self.title_font = pygame.font.Font(FONT_NAME,
+                                           24)  # Default font and size
+        self.version_font = pygame.font.Font(FONT_NAME,
+                                             12)  # Default font and size
+        self.elements = []
+
+        self.elements.append(
+            Element(surface=self.draw_gradient_background(), position=(0, 0)))
+        self.elements.append(
+            Element(surface=self.draw_text(TITLE_TEXT, self.title_font,
+                                           (255, 255, 255)),
+                    position=(20, 20)))
+        version_surface = self.draw_text(VERSION_TEXT, self.version_font,
+                                         (255, 255, 255))
+        self.elements.append(
+            Element(surface=version_surface,
+                    position=(self.screen.get_width() -
+                              version_surface.get_width() - 20,
+                              self.screen.get_height() -
+                              version_surface.get_height() - 20)))
+
+        qr_image = self.generate_qr_code(payload)
+        image_size = qr_image.get_size()
+        position = (self.screen.get_width() // 2 - qr_image.get_width() // 2,
+                    self.screen.get_height() // 2 - qr_image.get_height() // 2)
+        self.elements.append(
+            Element(surface=self.generate_qr_code(payload), position=position))
 
     def generate_qr_code(self, payload):
         # Generate QR code
@@ -37,14 +79,34 @@ class IdleScene(Scene):
         # Create a Pygame image from the QR code
         return pygame.image.fromstring(data, size, mode)
 
-    def draw(self):
-        # Calculate the position for centering the image
-        image_size = self.qr_image.get_size()
-        position = (self.screen.get_width() // 2 - image_size[0] // 2,
-                    self.screen.get_height() // 2 - image_size[1] // 2)
+    def draw_gradient_background(self) -> pygame.Surface:
+        total_surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        top_color = (0, 0, 255)  # Blue
+        bottom_color = (0, 0, 0)  # Black
 
-        # Draw the QR code image to the screen at the center position
-        self.screen.blit(self.qr_image, position)
+        for i in range(total_surface.get_height()):
+            color = [
+                top_color[j] + (bottom_color[j] - top_color[j]) * i /
+                total_surface.get_height() for j in range(3)
+            ]
+            pygame.draw.line(total_surface, color, (0, i),
+                             (total_surface.get_width(), i))
+        return total_surface
+
+    def draw_text(self, text, font, color, shadow_depth=2) -> pygame.Surface:
+        text_surface = font.render(text, True, color)
+        size = text_surface.get_size()
+        total_surface = pygame.Surface(
+            (size[0] + shadow_depth, size[1] + shadow_depth), pygame.SRCALPHA)
+        if shadow_depth > 0:
+            shadow_surface = font.render(text, True, (0, 0, 0))
+            total_surface.blit(shadow_surface, (shadow_depth, shadow_depth))
+        total_surface.blit(text_surface, (0, 0))
+        return total_surface
+
+    def draw(self):
+        for element in self.elements:
+            self.screen.blit(element.surface, element.position)
 
 
 if __name__ == "__main__":
@@ -58,8 +120,7 @@ if __name__ == "__main__":
     screen = pygame.display.set_mode(resolution)  #, pygame.FULLSCREEN)
 
     # Create an instance of IdleScene with a payload
-    payload = "Your Payload String Here"
-    current_scene = IdleScene(screen, payload)
+    current_scene = IdleScene(screen, QR_PAYLOAD)
 
     # Main loop
     running = True
