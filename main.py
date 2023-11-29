@@ -3,6 +3,7 @@ import qrcode
 import dataclasses
 import time
 from io import BytesIO
+import PIL
 
 from rules_python.python import runfiles
 
@@ -23,14 +24,20 @@ state = State(dt=0.0)
 
 
 class Scene:
-    def __init__(self, screen, draw_rate=500000):
+    def __init__(self, screen, draw_rate=1000000):
         self.draw_rate = draw_rate
         self.screen = screen
         self.elements = []
 
+        self.title_font = pygame.font.Font(FONT_NAME,
+                                           24)  # Default font and size
+        self.version_font = pygame.font.Font(FONT_NAME,
+                                             12)  # Default font and size
+
     def reset(self):
         for element in self.elements:
             element.reset()
+        self.elements[0].is_tweening = True
 
     def draw_gradient_background(self) -> pygame.Surface:
         total_surface = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
@@ -107,10 +114,6 @@ class Element:
 class IdleScene(Scene):
     def __init__(self, screen, payload):
         super().__init__(screen)
-        self.title_font = pygame.font.Font(FONT_NAME,
-                                           24)  # Default font and size
-        self.version_font = pygame.font.Font(FONT_NAME,
-                                             12)  # Default font and size
         self.elements = []
 
         self.elements.append(
@@ -135,8 +138,7 @@ class IdleScene(Scene):
         self.elements.append(
             Element(surface=self.generate_qr_code(payload), position=position))
 
-        if self.elements:
-            self.elements[0].is_tweening = True
+        self.reset()
 
     def generate_qr_code(self, payload):
         # Generate QR code
@@ -163,7 +165,64 @@ class IdleScene(Scene):
 class GifScene(Scene):
     def __init__(self, screen, gif_path):
         super().__init__(screen)
-        self.gif_path = gif_path
+        self.frames = self.load_gif_frames(gif_path)
+        self.current_frame = 0
+        self.frame_delay = 50  # Adjust this to control the speed of animation
+        self.frame_counter = 0
+
+        self.background_element = Element(
+            surface=self.draw_gradient_background(), position=(0, 0))
+
+        self.position = (
+            (self.screen.get_width() - self.frames[0].get_width()) // 2,
+            (self.screen.get_height() - self.frames[0].get_height()) // 2)
+
+        self.base_elements = [self.background_element]
+        version_surface = self.draw_text("Communicating...", self.version_font,
+                                         (255, 255, 255))
+        self.base_elements.append(
+            Element(surface=version_surface,
+                    position=(self.screen.get_width() -
+                              version_surface.get_width() - 20,
+                              self.screen.get_height() -
+                              version_surface.get_height() - 20)))
+
+        self.gif_elements = [
+            Element(surface=self.frames[0], position=self.position)
+        ]
+
+        self.elements = self.base_elements + self.gif_elements
+
+        self.reset()
+
+    def load_gif_frames(self, gif_path):
+        pil_image = PIL.Image.open(gif_path)
+        frames = []
+        for frame in PIL.ImageSequence.Iterator(pil_image):
+            frame = frame.convert('RGBA')
+            pygame_image = pygame.image.fromstring(frame.tobytes(), frame.size,
+                                                   frame.mode)
+            frames.append(pygame_image)
+        return frames
+
+    def draw(self):
+        if self.frames:
+            self.frame_counter += 1
+
+            if self.frame_counter > self.frame_delay:
+                if self.elements[-1].tween_progress == 1:
+                    self.current_frame = (self.current_frame + 1) % len(
+                        self.frames)
+                    self.frame_counter = 0
+
+                    self.gif_elements = self.gif_elements[-1:] + [
+                        Element(surface=self.frames[self.current_frame],
+                                position=self.position)
+                    ]
+                    self.gif_elements[-1].is_tweening = True
+                    self.elements = self.base_elements + self.gif_elements
+
+        super().draw()
 
 
 if __name__ == "__main__":
@@ -178,9 +237,11 @@ if __name__ == "__main__":
 
     # Create an instance of IdleScene with a payload
     scenes = {
-        "idle": IdleScene(screen, QR_PAYLOAD),
-        "communicating": GifScene(screen, "communicating.gif"),
-        "place_finger": GifScene(screen, "place_finger.gif"),
+        "idle":
+        IdleScene(screen, QR_PAYLOAD),
+        "communicating":
+        GifScene(screen, r.Rlocation("cult-kiosk/wifi_small.gif")),
+        #"place_finger": GifScene(screen, "place_finger.gif"),
     }
 
     current_scene = scenes["idle"]
@@ -192,6 +253,17 @@ if __name__ == "__main__":
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+
+            if event.type == pygame.KEYUP:
+                if event.key == pygame.K_0:
+                    current_scene = scenes["idle"]
+                    current_scene.reset()
+                if event.key == pygame.K_1:
+                    current_scene = scenes["communicating"]
+                    current_scene.reset()
+                if event.key == pygame.K_2:
+                    current_scene = scenes["place_finger"]
+                    current_scene.reset()
 
         # Clear the screen
         screen.fill((0, 0, 0))
@@ -206,6 +278,8 @@ if __name__ == "__main__":
         current_time = time.time()
         state.dt = current_time - last_frame_time
         last_frame_time = current_time
+
+        time.sleep(0.01)
 
     # Quit Pygame
     pygame.quit()
