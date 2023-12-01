@@ -1,2 +1,4 @@
-qrcode[PIL]
+flask
 pygame
+qrcode[PIL]
+requests

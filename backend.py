@@ -1,0 +1,64 @@
+import requests
+import threading
+import json
+import time
+
+import applicant
+
+
+class Backend:
+    def __init__(self, address: str, port: int):
+        self.address = address
+        self.port = port
+        self.last_invoked = 0
+        self.period = 10  # Rate limit period in seconds
+        self.applicant = None
+        self.lock = threading.Lock()
+
+    def get_applicant(self) -> applicant.Applicant | None:
+        with self.lock:
+            if self.applicant:
+                applicant = self.applicant
+                self.applicant = None
+                return applicant
+
+            current_time = time.time()
+            if current_time - self.last_invoked < self.period:
+                return None
+            self.last_invoked = current_time
+
+        thread = threading.Thread(target=self._fetch_applicant)
+        thread.start()
+        return None  # Returns immediately, request is processed in the background
+
+    def _fetch_applicant(self):
+        try:
+            response = requests.get(
+                f"http://{self.address}:{self.port}/passed")
+            response.raise_for_status()
+
+            applicants = response.json()
+            print(f"Applicants received: {applicants}")
+            if applicants:
+                first_applicant_uuid = next(iter(applicants))
+                with self.lock:
+                    self.applicant = applicant.Applicant(
+                        **applicants[first_applicant_uuid])
+                    print(f"Stored applicant: {self.applicant}")
+        except Exception as e:
+            print(f"Error fetching applicants: {e}")
+
+    def approve_applicant(applicant: applicant.Applicant):
+        try:
+            response = requests.get(
+                f"http://{self.address}:{self.port}/accept",
+                params={'uuid': applicant.uuid})
+            response.raise_for_status()
+            return response.json()  # This will contain the success status
+        except Exception as e:
+            print(f"Error accepting applicant: {e}")
+            return {'success': False}
+
+    def get_latest_applicant(self) -> applicant.Applicant | None:
+        with self.lock:
+            return self.applicant

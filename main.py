@@ -1,9 +1,13 @@
 import pygame
+import enum
 import qrcode
 import dataclasses
 import time
+import threading
 from io import BytesIO
 import PIL
+
+import backend
 
 from rules_python.python import runfiles
 
@@ -13,14 +17,6 @@ FONT_NAME = r.Rlocation("cult-kiosk/PixelOperator8.ttf")
 TITLE_TEXT = "DigiCult® Enrollment System"
 VERSION_TEXT = "daemonic-v.66.6+g93a81b9"
 QR_PAYLOAD = "https://digi.cult/enroll"
-
-
-@dataclasses.dataclass
-class State:
-    dt: float
-
-
-state = State(dt=0.0)
 
 
 class Scene:
@@ -80,7 +76,7 @@ class Scene:
 
         # Update the tween progress
         resolution = element.surface.get_width() * element.surface.get_height()
-        element.tween_progress += self.draw_rate * state.dt / resolution  # Adjust the rate here
+        element.tween_progress += self.draw_rate * global_state.dt / resolution  # Adjust the rate here
 
         # Check if the element is fully drawn
         if element.tween_progress >= 1:
@@ -97,6 +93,15 @@ class Scene:
     def draw(self):
         for element in self.elements:
             self.draw_element(element)
+
+
+@dataclasses.dataclass
+class GlobalState:
+    dt: float
+    current_scene: Scene | None
+
+
+global_state = GlobalState(dt=0.0, current_scene=None)
 
 
 @dataclasses.dataclass
@@ -225,7 +230,50 @@ class GifScene(Scene):
         super().draw()
 
 
+class State(enum.Enum):
+    IDLE = 0
+    FETCHING_APPLICANT = 1
+    WAITING_TOUCH = 2
+    APPROVING_APPLICANT = 3
+
+
+class StateMachine:
+    def __init__(self, transition_func):
+        self.state = State.IDLE
+        self.next_state = None
+        self.transition_time = 0
+        self.transition_func = transition_func
+
+    def set_state(self, state):
+        print(f"Setting state to {state}")
+        self.state = state
+        if self.transition_func:
+            self.transition_func(state)
+
+    def process_applicant(self, applicant):
+        if self.state != State.IDLE:
+            return
+
+        self.set_state(State.FETCHING_APPLICANT)
+        self.next_state = State.WAITING_TOUCH
+        self.transition_time = time.time() + 5
+
+    def touch(self):
+        if self.state != State.WAITING_TOUCH:
+            return
+
+        self.set_state(State.APPROVING_APPLICANT)
+        self.next_state = State.IDLE
+        self.transition_time = time.time() + 5
+
+    def poll(self):
+        if self.next_state is not None and time.time() > self.transition_time:
+            self.set_state(self.next_state)
+            self.next_state = None
+
+
 if __name__ == "__main__":
+    applicants = {}
     # Initialize Pygame
     pygame.init()
 
@@ -244,7 +292,22 @@ if __name__ == "__main__":
         #"place_finger": GifScene(screen, "place_finger.gif"),
     }
 
-    current_scene = scenes["idle"]
+    global_state.current_scene = scenes["idle"]
+
+    backend = backend.Backend("localhost", 5000)
+
+    def transition_func(state):
+        scene_name = {
+            State.IDLE: 'idle',
+            State.FETCHING_APPLICANT: 'communicating',
+            State.WAITING_TOUCH: 'place_finger',
+            State.APPROVING_APPLICANT: 'communicating'
+        }[state]
+        print(f"Loading scene {scene_name}")
+        global_state.current_scene = scenes[scene_name]
+        global_state.current_scene.reset()
+
+    machine = StateMachine(transition_func)
 
     # Main loop
     running = True
@@ -256,28 +319,38 @@ if __name__ == "__main__":
 
             if event.type == pygame.KEYUP:
                 if event.key == pygame.K_0:
-                    current_scene = scenes["idle"]
-                    current_scene.reset()
+                    transition_func(State.IDLE)
                 if event.key == pygame.K_1:
-                    current_scene = scenes["communicating"]
-                    current_scene.reset()
+                    transition_func(State.FETCHING_APPLICANT)
                 if event.key == pygame.K_2:
-                    current_scene = scenes["place_finger"]
-                    current_scene.reset()
+                    transition_func(State.WAITING_TOUCH)
+                if event.key == pygame.K_3:
+                    transition_func(State.APPROVING_APPLICANT)
+                if event.key == pygame.K_t:
+                    machine.touch()
+                if event.key == pygame.K_d:
+                    print(applicants)
+
+        if applicant := backend.get_applicant():
+            print(f"Got applicant from backend: {applicant}")
+            applicants[applicant.uuid] = applicant
+            machine.process_applicant(applicant)
 
         # Clear the screen
         screen.fill((0, 0, 0))
 
         # Draw the current scene
-        if current_scene:
-            current_scene.draw()
+        if global_state.current_scene:
+            global_state.current_scene.draw()
 
         # Update the display
         pygame.display.flip()
 
         current_time = time.time()
-        state.dt = current_time - last_frame_time
+        global_state.dt = current_time - last_frame_time
         last_frame_time = current_time
+
+        machine.poll()
 
         time.sleep(0.01)
 
