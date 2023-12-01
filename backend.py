@@ -2,6 +2,7 @@ import requests
 import threading
 import json
 import time
+from typing import Optional
 
 import applicant
 
@@ -15,7 +16,7 @@ class Backend:
         self.applicant = None
         self.lock = threading.Lock()
 
-    def get_applicant(self) -> applicant.Applicant | None:
+    def get_applicant(self) -> Optional[applicant.Applicant]:
         with self.lock:
             if self.applicant:
                 applicant = self.applicant
@@ -59,6 +60,6 @@ class Backend:
             print(f"Error accepting applicant: {e}")
             return {'success': False}
 
-    def get_latest_applicant(self) -> applicant.Applicant | None:
+    def get_latest_applicant(self) -> Optional[applicant.Applicant]:
         with self.lock:
             return self.applicant

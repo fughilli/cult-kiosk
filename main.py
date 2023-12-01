@@ -6,10 +6,14 @@ import time
 import threading
 from io import BytesIO
 import PIL
+from typing import Optional
 
 import backend
 
-from rules_python.python import runfiles
+try:
+    from rules_python.python import runfiles
+except:
+    from python.runfiles import runfiles
 
 r = runfiles.Create()
 
@@ -98,7 +102,7 @@ class Scene:
 @dataclasses.dataclass
 class GlobalState:
     dt: float
-    current_scene: Scene | None
+    current_scene: Optional[Scene]
 
 
 global_state = GlobalState(dt=0.0, current_scene=None)
@@ -272,7 +276,7 @@ class StateMachine:
             self.next_state = None
 
 
-if __name__ == "__main__":
+def main():
     applicants = {}
     # Initialize Pygame
     pygame.init()
@@ -356,3 +360,7 @@ if __name__ == "__main__":
 
     # Quit Pygame
     pygame.quit()
+
+
+if __name__ == "__main__":
+    main()
