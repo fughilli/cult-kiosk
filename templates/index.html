@@ -2,10 +2,63 @@
 
 <head>
     <title>Flask Static Demo</title>
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 
-<body>
-    <h1>{{message}}</h1>
+<body class="body">
+    <section class="msger">
+        <header class="msger-header">
+            <div class="msger-header-title">
+                🩸 JOIN US!
+            </div>
+        </header>
+        <main class="msger-chat">
+            <!-- TODO: Remove the two sample messages once we're done with styling -->
+            <!-- START REMOVAL -->
+            <div class="msg left-msg">
+                <div class="msg-img msg-img-bot">
+                </div>
+
+                <div class="msg-bubble">
+                    <div class="msg-info">
+                        <div class="msg-info-name">Cult Leader</div>
+                        <div class="msg-info-time">12:45</div>
+                    </div>
+
+                    <div class="msg-text">
+                        Hello, dear prospect! Go ahead and send me a message. 😈
+                    </div>
+                </div>
+            </div>
+
+            <div class="msg right-msg">
+                <div class="msg-img msg-img-user">
+                </div>
+
+                <div class="msg-bubble">
+                    <div class="msg-info">
+                        <div class="msg-info-name">Prospect</div>
+                        <div class="msg-info-time">12:46</div>
+                    </div>
+
+                    <div class="msg-text">
+                        Static message in HTML file to be removed!
+                    </div>
+                </div>
+            </div>
+            <!-- END REMOVAL -->
+        </main>
+
+        <form class="msger-inputarea">
+            <input type="text" class="msger-input" placeholder="Enter your message...">
+            <button type="submit" class="msger-send-btn">Send</button>
+        </form>
+    </section>
+    <script src="https://use.fontawesome.com/releases/v5.0.13/js/all.js"></script>
+    <script type="text/javascript">
+        var username = "{{ username|tojson|safe }}";
+    </script>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 
 </html>

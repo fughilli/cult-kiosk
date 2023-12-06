@@ -46,8 +46,13 @@ filegroup(
 
 filegroup(
     name = "template_files",
-    # srcs = glob(["templates/**/*"]),
-    srcs = ["templates/index.html"],
+    srcs = glob(["templates/**/*"]),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "static_files",
+    srcs = glob(["static/**/*"]),
     visibility = ["//visibility:public"],
 )
 
@@ -66,7 +71,10 @@ py_binary(
         requirement("flask"),
         ":applicant",
     ],
-    data = [":template_files"],
+    data = [
+        ":template_files",
+        ":static_files",
+    ],
 )
 
 py_library(
