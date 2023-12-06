@@ -1,6 +1,6 @@
 import argparse
 import logging
-from flask import Flask, request, jsonify, make_response
+from flask import Flask, render_template, request, jsonify, make_response
 import dataclasses
 import json
 import uuid
@@ -15,11 +15,10 @@ accepted_applicants = {}
 # EB looks for an 'application' callable by default.
 application = Flask(__name__)
 
-
 @application.route('/')
 def index():
-    return "foo"
-
+    message = "Hello, dear cult member!"
+    return render_template('index.html', message=message)
 
 @application.route('/passed')
 def passed():

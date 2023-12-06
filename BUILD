@@ -44,6 +44,13 @@ filegroup(
     output_group = "python_zip_file",
 )
 
+filegroup(
+    name = "template_files",
+    # srcs = glob(["templates/**/*"]),
+    srcs = ["templates/index.html"],
+    visibility = ["//visibility:public"],
+)
+
 py_binary(
     name = "generate_wifi_gif",
     srcs = [":generate_wifi_gif.py"],
@@ -59,6 +66,7 @@ py_binary(
         requirement("flask"),
         ":applicant",
     ],
+    data = [":template_files"],
 )
 
 py_library(
