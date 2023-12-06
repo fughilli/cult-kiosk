@@ -16,9 +16,8 @@ accepted_applicants = {}
 application = Flask(__name__)
 
 @application.route('/')
-@application.route('/<username>')
-def index(username="Cult Prospect"):
-    return render_template('index.html', username=username)
+def index():
+    return render_template('index.html')
 
 @application.route('/passed')
 def passed():
