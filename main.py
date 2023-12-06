@@ -1,6 +1,7 @@
 import pygame
 import enum
 import qrcode
+from qrcode.image import pil as qrcode_pil
 import dataclasses
 import time
 import threading
@@ -10,20 +11,16 @@ from typing import Optional
 
 import backend
 
-try:
-    from rules_python.python import runfiles
-except:
-    from python.runfiles import runfiles
+import wheel_resources
 
-r = runfiles.Create()
-
-FONT_NAME = r.Rlocation("cult-kiosk/PixelOperator8.ttf")
+FONT_NAME = wheel_resources.Rlocation("cult-kiosk/PixelOperator8.ttf")
 TITLE_TEXT = "DigiCult® Enrollment System"
 VERSION_TEXT = "daemonic-v.66.6+g93a81b9"
 QR_PAYLOAD = "https://digi.cult/enroll"
 
 
 class Scene:
+
     def __init__(self, screen, draw_rate=1000000):
         self.draw_rate = draw_rate
         self.screen = screen
@@ -121,6 +118,7 @@ class Element:
 
 
 class IdleScene(Scene):
+
     def __init__(self, screen, payload):
         super().__init__(screen)
         self.elements = []
@@ -161,7 +159,9 @@ class IdleScene(Scene):
         qr.make(fit=True)
 
         # Convert to Pygame image
-        qr_img = qr.make_image(fill_color="black", back_color="white")
+        qr_img = qr.make_image(fill_color="black",
+                               back_color="white",
+                               image_factory=qrcode_pil.PilImage)
         qr_img = qr_img.convert('RGB')
         mode = qr_img.mode
         size = qr_img.size
@@ -172,12 +172,13 @@ class IdleScene(Scene):
 
 
 class GifScene(Scene):
-    def __init__(self, screen, gif_path):
+
+    def __init__(self, screen, gif_path, interframe_delay, submessage):
         super().__init__(screen)
         self.frames = self.load_gif_frames(gif_path)
         self.current_frame = 0
-        self.frame_delay = 50  # Adjust this to control the speed of animation
-        self.frame_counter = 0
+        self.interframe_delay = interframe_delay
+        self.next_frame_deadline = 0
 
         self.background_element = Element(
             surface=self.draw_gradient_background(), position=(0, 0))
@@ -187,14 +188,14 @@ class GifScene(Scene):
             (self.screen.get_height() - self.frames[0].get_height()) // 2)
 
         self.base_elements = [self.background_element]
-        version_surface = self.draw_text("Communicating...", self.version_font,
-                                         (255, 255, 255))
+        submessage_surface = self.draw_text(submessage, self.version_font,
+                                            (255, 255, 255))
         self.base_elements.append(
-            Element(surface=version_surface,
+            Element(surface=submessage_surface,
                     position=(self.screen.get_width() -
-                              version_surface.get_width() - 20,
+                              submessage_surface.get_width() - 20,
                               self.screen.get_height() -
-                              version_surface.get_height() - 20)))
+                              submessage_surface.get_height() - 20)))
 
         self.gif_elements = [
             Element(surface=self.frames[0], position=self.position)
@@ -203,6 +204,15 @@ class GifScene(Scene):
         self.elements = self.base_elements + self.gif_elements
 
         self.reset()
+
+    def set_title(self, title):
+        title_surface = self.draw_text(title, self.version_font,
+                                       (255, 255, 255))
+        title_elements = [Element(surface=title_surface, position=(20, 20))]
+        title_elements[0].tween_progress = 1
+        title_elements[0].is_tweening = True
+
+        self.elements = self.base_elements + self.gif_elements + title_elements
 
     def load_gif_frames(self, gif_path):
         pil_image = PIL.Image.open(gif_path)
@@ -216,13 +226,12 @@ class GifScene(Scene):
 
     def draw(self):
         if self.frames:
-            self.frame_counter += 1
-
-            if self.frame_counter > self.frame_delay:
+            current_time = time.time()
+            if current_time > self.next_frame_deadline:
+                self.next_frame_deadline = current_time + self.interframe_delay
                 if self.elements[-1].tween_progress == 1:
                     self.current_frame = (self.current_frame + 1) % len(
                         self.frames)
-                    self.frame_counter = 0
 
                     self.gif_elements = self.gif_elements[-1:] + [
                         Element(surface=self.frames[self.current_frame],
@@ -242,6 +251,7 @@ class State(enum.Enum):
 
 
 class StateMachine:
+
     def __init__(self, transition_func):
         self.state = State.IDLE
         self.next_state = None
@@ -287,24 +297,31 @@ def main():
     # Set up the screen in fullscreen mode
     screen = pygame.display.set_mode(resolution)  #, pygame.FULLSCREEN)
 
+    pygame.mouse.set_visible(False)
+
     # Create an instance of IdleScene with a payload
     scenes = {
         "idle":
         IdleScene(screen, QR_PAYLOAD),
         "communicating":
-        GifScene(screen, r.Rlocation("cult-kiosk/wifi_small.gif")),
-        #"place_finger": GifScene(screen, "place_finger.gif"),
+        GifScene(screen,
+                 wheel_resources.Rlocation("cult-kiosk/wifi_small.gif"), 1,
+                 "Communicating..."),
+        "scan_thumb":
+        GifScene(screen,
+                 wheel_resources.Rlocation("cult-kiosk/scan_thumb.gif"), 0.1,
+                 "Awaiting touch..."),
     }
 
     global_state.current_scene = scenes["idle"]
 
-    backend = backend.Backend("localhost", 5000)
+    backend_instance = backend.Backend("fugblade2", 5000)
 
     def transition_func(state):
         scene_name = {
             State.IDLE: 'idle',
             State.FETCHING_APPLICANT: 'communicating',
-            State.WAITING_TOUCH: 'place_finger',
+            State.WAITING_TOUCH: 'scan_thumb',
             State.APPROVING_APPLICANT: 'communicating'
         }[state]
         print(f"Loading scene {scene_name}")
@@ -335,9 +352,11 @@ def main():
                 if event.key == pygame.K_d:
                     print(applicants)
 
-        if applicant := backend.get_applicant():
+        if applicant := backend_instance.get_applicant():
             print(f"Got applicant from backend: {applicant}")
             applicants[applicant.uuid] = applicant
+            scenes['scan_thumb'].set_title(
+                f"{applicant.name}:\nScan Thumb to Enroll")
             machine.process_applicant(applicant)
 
         # Clear the screen

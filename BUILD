@@ -11,10 +11,11 @@ py_library(
     data = [
         ":PixelOperator8.ttf",
         ":wifi_small.gif",
+        ":scan_thumb.gif",
     ],
     deps = [
         ":backend",
-        "@rules_python//python/runfiles",
+        ":wheel_resources",
     ],
 )
 
@@ -33,7 +34,7 @@ py_wheel(
         "qrcode[PIL]",
         "requests",
     ],
-    version = "0.0.4",
+    version = "0.0.1",
     deps = [":main_pkg"],
 )
 
@@ -72,4 +73,12 @@ py_library(
 py_library(
     name = "applicant",
     srcs = ["applicant.py"],
+)
+
+py_library(
+    name = "wheel_resources",
+    srcs = [":wheel_resources.py"],
+    deps = [
+        "@rules_python//python/runfiles",
+    ],
 )

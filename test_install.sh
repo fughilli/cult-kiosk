@@ -4,7 +4,9 @@ set -euo pipefail
 
 temp_dir="$(mktemp -d)"
 
-wheel_file="$(bazelisk build //:main_wheel)"
+bazelisk build //:main_wheel
+wheel_file="$(bazelisk cquery --output=files :main_wheel)"
+cp "${wheel_file}" "${temp_dir}"
 
 (
   cd "${temp_dir}"
@@ -13,7 +15,9 @@ wheel_file="$(bazelisk build //:main_wheel)"
   cd venv
   source bin/activate
 
-  python3 -m pip install "${wheel_file}"
+  python3 -m pip install ../*.whl
 
   main
 )
+
+rm -Rf "${temp_dir}"
