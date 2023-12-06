@@ -1,3 +1,4 @@
+import argparse
 import pygame
 import enum
 import qrcode
@@ -252,11 +253,13 @@ class State(enum.Enum):
 
 class StateMachine:
 
-    def __init__(self, transition_func):
+    def __init__(self, transition_func, approve_handler):
         self.state = State.IDLE
         self.next_state = None
         self.transition_time = 0
         self.transition_func = transition_func
+        self.applicant = None
+        self.approve_handler = approve_handler
 
     def set_state(self, state):
         print(f"Setting state to {state}")
@@ -272,6 +275,8 @@ class StateMachine:
         self.next_state = State.WAITING_TOUCH
         self.transition_time = time.time() + 5
 
+        self.applicant = applicant
+
     def touch(self):
         if self.state != State.WAITING_TOUCH:
             return
@@ -280,6 +285,8 @@ class StateMachine:
         self.next_state = State.IDLE
         self.transition_time = time.time() + 5
 
+        self.approve_handler(self.applicant)
+
     def poll(self):
         if self.next_state is not None and time.time() > self.transition_time:
             self.set_state(self.next_state)
@@ -287,6 +294,18 @@ class StateMachine:
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--host",
+                        type=str,
+                        default="127.0.0.1",
+                        help="Hostname of the backend server.")
+    parser.add_argument("--port",
+                        type=int,
+                        default=5000,
+                        help="TCP port to access the server on.")
+
+    args = parser.parse_args()
+
     applicants = {}
     # Initialize Pygame
     pygame.init()
@@ -315,7 +334,7 @@ def main():
 
     global_state.current_scene = scenes["idle"]
 
-    backend_instance = backend.Backend("fugblade2", 5000)
+    backend_instance = backend.Backend(args.host, args.port)
 
     def transition_func(state):
         scene_name = {
@@ -328,7 +347,7 @@ def main():
         global_state.current_scene = scenes[scene_name]
         global_state.current_scene.reset()
 
-    machine = StateMachine(transition_func)
+    machine = StateMachine(transition_func, backend_instance.approve_applicant)
 
     # Main loop
     running = True
@@ -348,8 +367,10 @@ def main():
                 if event.key == pygame.K_3:
                     transition_func(State.APPROVING_APPLICANT)
                 if event.key == pygame.K_t:
+                    print("Simulating touch")
                     machine.touch()
                 if event.key == pygame.K_d:
+                    print("Current applicants from backend:")
                     print(applicants)
 
         if applicant := backend_instance.get_applicant():

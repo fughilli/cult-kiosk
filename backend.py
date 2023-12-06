@@ -49,7 +49,7 @@ class Backend:
         except Exception as e:
             print(f"Error fetching applicants: {e}")
 
-    def approve_applicant(applicant: applicant.Applicant):
+    def approve_applicant(self, applicant: applicant.Applicant):
         try:
             response = requests.get(
                 f"http://{self.address}:{self.port}/accept",
