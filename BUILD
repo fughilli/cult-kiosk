@@ -70,6 +70,7 @@ py_binary(
     deps = [
         requirement("flask"),
         ":applicant",
+        ":openai_assistant",
     ],
     data = [
         ":template_files",
@@ -89,6 +90,14 @@ py_library(
 py_library(
     name = "applicant",
     srcs = ["applicant.py"],
+)
+
+py_library(
+    name = "openai_assistant",
+    srcs = ["openai_assistant.py"],
+    deps = [
+        requirement("openai"),
+    ],
 )
 
 py_library(

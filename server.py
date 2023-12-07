@@ -6,8 +6,10 @@ import json
 import uuid
 
 import applicant
+import openai_assistant
 
 logger = logging.getLogger()
+bot = openai_assistant.OpenAIAssistant()
 
 passed_test_queue = {"123": applicant.Applicant(name="stanley", uuid="123")}
 accepted_applicants = {}
@@ -15,9 +17,44 @@ accepted_applicants = {}
 # EB looks for an 'application' callable by default.
 application = Flask(__name__)
 
+def parse_json(jsonb: bytes):
+    json_string = jsonb.decode('utf-8')
+    return json.loads(json_string)
+
+# start a chat and fetch the thread
 @application.route('/')
-def index():
-    return render_template('index.html')
+@application.route('/threads/<thread_id>', methods=['GET'])
+def load_chat(thread_id=None):
+    if thread_id is None:
+        thread_id = bot.create_thread().id
+        logger.info(f"created new thread with id: {thread_id}")
+    return render_template('index.html', thread_id=thread_id)
+
+# send message to a thread
+@application.route('/threads/<thread_id>/messages', methods=['POST'])
+def send_message(thread_id: str):
+    # logger.info("request.headers:", request.headers)
+    # logger.info(request.get_json().get('message', "no message"))
+    message = request.json.get('message', None)
+    if message is None:
+        return jsonify({'error': 'message is required'})
+
+    return jsonify({'message': bot.send_message(thread_id, message)})
+
+# get messages on the thread
+@application.route('/threads/<thread_id>/messages', methods=['GET'])
+def get_messages(thread_id: str):
+    return jsonify({'messages': bot.retrieve_thread_messages(thread_id)})
+
+# run a thread
+@application.route('/threads/<thread_id>/run', methods=['POST'])
+def run_thread(thread_id: str):
+    return jsonify({'run': bot.run_thread(thread_id)})
+
+# check run status
+@application.route('/threads/<thread_id>/runs/<run_id>')
+def get_thread_run(thread_id:str, run_id: str):
+    return jsonify({'run': bot.get_run(thread_id, run_id)})
 
 @application.route('/passed')
 def passed():
@@ -62,6 +99,9 @@ def queue_passed():
     except:
         return jsonify(success=False)
 
+@application.errorhandler(Exception)
+def handle_exception(e):
+    return jsonify(error=str(e)), 500
 
 # run the app.
 if __name__ == "__main__":

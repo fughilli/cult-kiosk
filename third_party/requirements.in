@@ -2,3 +2,4 @@ flask
 pygame
 qrcode[PIL]
 requests
+openai
