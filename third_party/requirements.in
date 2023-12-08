@@ -1,4 +1,5 @@
 flask
+flask_cors
 pygame
 qrcode[PIL]
 requests

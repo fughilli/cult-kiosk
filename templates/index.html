@@ -51,10 +51,22 @@
 
         <form class="msger-inputarea">
             <input type="text" class="msger-input" placeholder="Enter your message...">
-            <button type="submit" class="msger-send-btn">Send</button>
+            <button type="submit" class="msger-send-btn" id="submit-button">Send</button>
         </form>
     </section>
     <script src="https://use.fontawesome.com/releases/v5.0.13/js/all.js"></script>
+    <script type="text/javascript">
+        var serverURL = "{{server_url}}";
+        var threadId = "{{thread_id}}";
+        // Change URL after the page has loaded to include the thread id to avoid creating new threads on refresh
+        window.onload = function () {
+            // use history.pushState to change the URL
+            history.pushState(null, null, '/' + threadId);
+        };
+    </script>
+    <!-- JQuery lib: -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <!-- Javascript code: -->
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 

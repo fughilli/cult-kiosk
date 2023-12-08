@@ -69,6 +69,7 @@ py_binary(
     srcs = ["server.py"],
     deps = [
         requirement("flask"),
+        requirement("flask_cors"),
         ":applicant",
         ":openai_assistant",
     ],
