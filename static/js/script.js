@@ -11,6 +11,13 @@ $(document).ready(function () {
   const BOT_NAME = "Cult Leader";
   const USER_NAME = "Prospect";
 
+  // add initial message to prompt the user to interact
+  appendMessage({
+    role: "assistant",
+    created_at: Date.now() / 1000, // appendMessage multiplies created_at by 1000 to get milliseconds
+    content: "Hello dear prospect! What is your name? 😈",
+  });
+
   // load messages
   var allMessages;
   function getAllMessages(handler) {
@@ -25,8 +32,8 @@ $(document).ready(function () {
     appendNewMessages(allMessages);
   });
 
-  // check for active run status every 2 seconds, if there is one
-  setInterval(checkActiveRunStatus, 2_000); // ms
+  // check for active run status every 1 seconds, if there is one
+  setInterval(checkActiveRunStatus, 1_000); // ms
   var activeRunID;
   function checkActiveRunStatus() {
     if (!activeRunID) return;

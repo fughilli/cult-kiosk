@@ -26,11 +26,11 @@ def parse_json(jsonb: bytes):
     return json.loads(json_string)
 
 # start a chat and fetch the thread
-# @application.route('/')
+@application.route('/')
 @application.route('/<thread_id>', methods=['GET'])
 def load_chat(thread_id=None):
     if thread_id is None:
-        thread_id = bot.create_thread().id
+        thread_id = bot.create_thread()
         logger.info(f"created new thread with id: {thread_id}")
     server_url = f"http://{host}:{port}"
     return render_template('index.html', thread_id=thread_id, server_url=server_url)

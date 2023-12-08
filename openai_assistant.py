@@ -40,9 +40,9 @@ class OpenAIAssistant:
             logger.error(f"failed to get assistant: {exc}")
             raise exc
     
-    def create_thread(self) -> Thread:
+    def create_thread(self) -> str:
         thread = self.client.beta.threads.create()
-        return self._encode_thread(thread)
+        return thread.id
 
     def retrieve_thread(self, thread_id: str) -> Thread:
         thread = self.client.beta.threads.retrieve(thread_id)
