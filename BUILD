@@ -4,6 +4,7 @@ load(
 )
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_python//python:packaging.bzl", "py_package", "py_wheel")
+load("@bazoku//:bazoku.bzl", "bazoku")
 
 py_library(
     name = "main",
@@ -107,4 +108,11 @@ py_library(
     deps = [
         "@rules_python//python/runfiles",
     ],
+)
+
+# bazel + heroku = bazoku (launching bazel targets into heroku)
+bazoku(
+    name = "bazoku-deployment",
+    binary = ":server",
+    heroku_app_name = "cult-kiosk",
 )
