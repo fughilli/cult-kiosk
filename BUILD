@@ -4,6 +4,7 @@ load(
 )
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_python//python:packaging.bzl", "py_package", "py_wheel")
+load("@io_bazel_rules_docker//container:container.bzl", "container_image")
 
 py_library(
     name = "main",
@@ -77,6 +78,13 @@ py_binary(
         ":template_files",
         ":static_files",
     ],
+)
+
+container_image(
+    name = "server_image",
+    base = "@alpine_linux_amd64//image",
+    entrypoint = ["/server"],
+    files = [":server"],
 )
 
 py_library(
