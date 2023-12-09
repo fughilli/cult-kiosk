@@ -51,7 +51,6 @@ class OpenAIAssistant:
     def retrieve_thread_messages(self, thread_id: str) -> [Message]:
         messages = self.client.beta.threads.messages.list(thread_id).data
         encodedMessages = list(map(lambda m: self._encode_thread_message(m), messages))
-        logger.info(encodedMessages)
         return encodedMessages
 
     def send_message(self, thread_id: str, content: str) -> Message:
@@ -60,7 +59,6 @@ class OpenAIAssistant:
             content=content,
             role="user"
         )
-        logger.info(f"sent message with id: {message.id}")
         return self._encode_thread_message(message)
     
     def run_thread(self, thread_id: str) -> Run:
@@ -68,7 +66,6 @@ class OpenAIAssistant:
             thread_id=thread_id,
             assistant_id=assistant_id,
         )
-        logger.info(f"run started with id: {run.id}")
         return self._encode_run(run)
 
     def get_run(self, thread_id: str, run_id: str) -> Run:
@@ -76,7 +73,6 @@ class OpenAIAssistant:
             thread_id=thread_id,
             run_id=run_id
         )
-        logger.info(f"run status: {run.status}")
         return self._encode_run(run)
 
     def cancel_run(self, thread_id: str, run_id: str) -> Run:
@@ -84,7 +80,6 @@ class OpenAIAssistant:
             thread_id=thread_id,
             run_id=run_id
         )
-        logger.info(f"run status: {run.status}")
         return self._encode_run(run)
     
     def _encode_thread(self, thread: types.beta.Thread) -> Thread:

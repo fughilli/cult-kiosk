@@ -2,7 +2,8 @@ import argparse
 import logging
 from flask import Flask, render_template, request, jsonify, make_response
 from flask_cors import CORS
-import dataclasses
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 import json
 import uuid
 
@@ -10,6 +11,9 @@ import applicant
 import openai_assistant
 
 logger = logging.getLogger()
+limiter_logger = logging.getLogger("flask-limiter")
+limiter_logger.setLevel(logging.DEBUG) # restrict to only error level
+
 bot = openai_assistant.OpenAIAssistant()
 
 passed_test_queue = {"123": applicant.Applicant(name="stanley", uuid="123")}
@@ -20,6 +24,19 @@ port = 5000
 # EB looks for an 'application' callable by default.
 application = Flask(__name__)
 CORS(application)
+limiter = Limiter(
+    get_remote_address,
+    enabled=True,
+    app=application,
+    # https://flask-limiter.readthedocs.io/en/stable/strategies.html#rate-limiting-strategies
+    strategy="fixed-window",
+    application_limits=["100000 per day", "10000 per hour"], # shared by all endpoints
+    application_limits_per_method=True,
+    # https://flask-limiter.readthedocs.io/en/stable/recipes.html#meta-limits
+    default_limits=["3 per second", "10 per minute", "100 per hour"],
+    default_limits_per_method=True,
+    storage_uri="memory://",
+)
 
 def parse_json(jsonb: bytes):
     json_string = jsonb.decode('utf-8')
@@ -28,6 +45,7 @@ def parse_json(jsonb: bytes):
 # start a chat and fetch the thread
 @application.route('/')
 @application.route('/<thread_id>', methods=['GET'])
+@limiter.limit("5/minute;20/hour")
 def load_chat(thread_id=None):
     if thread_id is None:
         thread_id = bot.create_thread()
@@ -56,6 +74,7 @@ def run_thread(thread_id: str):
 
 # check run status
 @application.route('/threads/<thread_id>/runs/<run_id>', methods=['GET'])
+@limiter.limit("2/second;60/minute;1000/hour;2000/day", override_defaults=True)
 def get_thread_run(thread_id:str, run_id: str):
     return jsonify({'run': bot.get_run(thread_id, run_id)})
 
@@ -107,10 +126,14 @@ def queue_passed():
     except:
         return jsonify(success=False)
 
+@application.errorhandler(429)
+def ratelimit_handler(e):
+    return make_response(jsonify(error=f"slow down! rate-limit exceeded: {e.description}"), 429)
+
 @application.errorhandler(Exception)
 def handle_exception(e):
     logger.error(e)
-    return jsonify(error=str(e)), 500
+    return make_response(jsonify(error=str(e)), 500)
 
 # run the app.
 if __name__ == "__main__":

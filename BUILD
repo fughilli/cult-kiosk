@@ -70,6 +70,7 @@ py_binary(
     deps = [
         requirement("flask"),
         requirement("flask_cors"),
+        requirement("flask_limiter"),
         ":applicant",
         ":openai_assistant",
     ],
