@@ -161,3 +161,7 @@
   .msg-text {
     white-space: pre-wrap; /* preserve output formatting */
   }
+
+  #submit-button:disabled {
+    background: darkgray;
+  }

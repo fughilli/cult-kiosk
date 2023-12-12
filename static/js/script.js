@@ -4,6 +4,7 @@ $(document).ready(function () {
   const msgerForm = getSelector(".msger-inputarea");
   msgerForm.addEventListener("submit", sendMessage);
   const submitButton = document.getElementById("submit-button");
+  const submitText = document.getElementById("submit-text");
 
   console.log("Thread ID:", threadId);
   console.log("Server URL:", serverURL);
@@ -152,11 +153,14 @@ $(document).ready(function () {
   // Utils
   function updateSubmitButton(text, disabled = false) {
     submitButton.disabled = disabled;
-    submitButton.innerText = text;
+    submitText.disabled = disabled;
+    submitText.placeholder = text;
   }
   function resetSubmitButton() {
     submitButton.disabled = false;
-    submitButton.innerText = "Send";
+    submitText.disabled = false;
+    submitText.placeholder = "Enter your message...";
+    //submitButton.innerText = "Send";
   }
 
   function sortMessagesAsc(msgA, msgB) {
