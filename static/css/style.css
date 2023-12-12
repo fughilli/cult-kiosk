@@ -158,3 +158,6 @@
     background-repeat: no-repeat;
   }
   
+  .msg-text {
+    white-space: pre-wrap; /* preserve output formatting */
+  }
