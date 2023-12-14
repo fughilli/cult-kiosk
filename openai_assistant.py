@@ -3,7 +3,10 @@ import logging
 from typing import Optional, Literal
 from openai import OpenAI, types
 
-assistant_id = "asst_AGpWA6k9dw4AjJUmZ5r3V062" # Armin's test assistant
+# Yosehouse org id
+organization_id = "org-gc5t9Wk6DSuI8n1fCcPxm2Zw"
+# Yosehouse's "Secret Project Leader" assistant id
+assistant_id = "asst_KMkqzjzeZ1L8IuYMWsMel1Yl"
 logger = logging.getLogger()
 
 class Thread:
@@ -32,7 +35,9 @@ class Run:
 
 class OpenAIAssistant:
     def __init__(self) -> None:
-        self.client = OpenAI()
+        self.client = OpenAI(
+            organization=organization_id
+        )
         try:
             self.assistant = self.client.beta.assistants.retrieve(assistant_id)
             logger.info(f"got assistant: {self.assistant.name}")

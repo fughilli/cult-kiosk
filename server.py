@@ -12,7 +12,7 @@ import openai_assistant
 
 logger = logging.getLogger()
 limiter_logger = logging.getLogger("flask-limiter")
-limiter_logger.setLevel(logging.DEBUG) # restrict to only error level
+limiter_logger.setLevel(logging.DEBUG)
 
 bot = openai_assistant.OpenAIAssistant()
 
