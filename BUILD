@@ -1,17 +1,14 @@
-load(
-    "@pypi//:requirements.bzl",
-    "requirement",
-)
 load("@rules_python//python:defs.bzl", "py_binary")
 load("@rules_python//python:packaging.bzl", "py_package", "py_wheel")
+load("//:defs.bzl", "requirements")
 
 py_library(
     name = "main",
     srcs = ["main.py"],
     data = [
         ":PixelOperator8.ttf",
-        ":wifi_small.gif",
         ":scan_thumb.gif",
+        ":wifi_small.gif",
     ],
     deps = [
         ":backend",
@@ -59,34 +56,60 @@ filegroup(
 py_binary(
     name = "generate_wifi_gif",
     srcs = [":generate_wifi_gif.py"],
-    deps = [
-        requirement("pillow"),
+    deps = requirements(["pillow"]),
+)
+
+py_library(
+    name = "server_lib",
+    srcs = ["server.py"],
+    data = [
+        ":static_files",
+        ":template_files",
+    ],
+    deps = requirements([
+        "flask",
+        "flask_cors",
+        "flask_limiter",
+    ]) + [
+        ":applicant",
+        ":openai_assistant",
     ],
 )
 
 py_binary(
     name = "server",
-    srcs = ["server.py"],
-    deps = [
-        requirement("flask"),
-        requirement("flask_cors"),
-        requirement("flask_limiter"),
-        ":applicant",
-        ":openai_assistant",
+    srcs = [":server_stub.py"],
+    main = ":server_stub.py",
+    deps = [":server_lib"],
+)
+
+py_package(
+    name = "server_pkg",
+    deps = [":server_lib"],
+)
+
+py_wheel(
+    name = "server_wheel",
+    distribution = "server_wheel",
+    entry_points = {"console_scripts": ["server = server:main"]},
+    python_tag = "py3",
+    requires = [
+        "flask",
+        "flask_cors",
+        "flask_limiter",
+        "openai",
     ],
-    data = [
-        ":template_files",
-        ":static_files",
-    ],
+    version = "0.0.1",
+    deps = [":server_pkg"],
 )
 
 py_library(
     name = "backend",
     srcs = ["backend.py"],
-    deps = [
-        requirement("requests"),
-        ":applicant",
-    ],
+    deps =
+        requirements(["requests"]) + [
+            ":applicant",
+        ],
 )
 
 py_library(
@@ -97,9 +120,7 @@ py_library(
 py_library(
     name = "openai_assistant",
     srcs = ["openai_assistant.py"],
-    deps = [
-        requirement("openai"),
-    ],
+    deps = requirements(["openai"]),
 )
 
 py_library(
@@ -108,4 +129,11 @@ py_library(
     deps = [
         "@rules_python//python/runfiles",
     ],
+)
+
+config_setting(
+    name = "wheel_build",
+    values = {
+        "define": "wheel_build=true",
+    },
 )

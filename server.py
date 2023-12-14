@@ -19,7 +19,7 @@ bot = openai_assistant.OpenAIAssistant()
 passed_test_queue = {"123": applicant.Applicant(name="stanley", uuid="123")}
 accepted_applicants = {}
 host = "0.0.0.0"
-port = 5000
+port = 5010
 
 # EB looks for an 'application' callable by default.
 application = Flask(__name__)
@@ -149,7 +149,10 @@ def queue_applicant(name):
     passed_test_queue[app.uuid] = app
 
 # run the app.
-if __name__ == "__main__":
+def main():
+    global host
+    global port
+
     logging.basicConfig()
     logger.setLevel(logging.INFO)
 
@@ -178,3 +181,6 @@ if __name__ == "__main__":
     CORS(application, origins=allowed_origins)
     
     application.run(host=host, port=port)
+
+if __name__ == "__main__":
+    main()

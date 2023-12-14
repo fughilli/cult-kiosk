@@ -301,7 +301,7 @@ def main():
                         help="Hostname of the backend server.")
     parser.add_argument("--port",
                         type=int,
-                        default=5000,
+                        default=5010,
                         help="TCP port to access the server on.")
 
     args = parser.parse_args()
