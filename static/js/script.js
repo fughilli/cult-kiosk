@@ -52,14 +52,18 @@ $(document).ready(function () {
           appendNewMessages(uniqueNewMessages);
           allMessages.push(...uniqueNewMessages);
         });
-
-        resetSubmitButton();
-        activeRunID = undefined; // stop checking status for this run
+        stopCheckingForRunStatus();
+      } else if (run.status === "requires_action") {
+        console.log("waiting for action");
       } else if (!["queued", "in_progress"].includes(run.status)) {
-        resetSubmitButton();
-        activeRunID = undefined; // stop checking status for this run
+        stopCheckingForRunStatus();
       }
     });
+  }
+
+  function stopCheckingForRunStatus() {
+    activeRunID = undefined; // stop checking status for this run
+    resetSubmitButton();
   }
 
   function sendMessage(event) {

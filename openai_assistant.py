@@ -71,21 +71,32 @@ class OpenAIAssistant:
             thread_id=thread_id,
             assistant_id=assistant_id,
         )
-        return self._encode_run(run)
+        return self.encode_run(run)
 
     def get_run(self, thread_id: str, run_id: str) -> Run:
         run = self.client.beta.threads.runs.retrieve(
             thread_id=thread_id,
             run_id=run_id
         )
-        return self._encode_run(run)
+        return run
 
     def cancel_run(self, thread_id: str, run_id: str) -> Run:
         run = self.client.beta.threads.runs.cancel(
             thread_id=thread_id,
             run_id=run_id
         )
-        return self._encode_run(run)
+        return self.encode_run(run)
+
+    def respond_to_action(self, thread_id: str, run_id: str, tool_call_id: str, success: bool = False) -> Run:
+        tool_outputs = []
+        tool_outputs.append(  { "tool_call_id": tool_call_id, "output": json.dumps({"success": success}) })
+
+        run = self.client.beta.threads.runs.submit_tool_outputs(
+            thread_id=thread_id,
+            run_id=run_id,
+            tool_outputs=tool_outputs,
+        )
+        return self.encode_run(run)
     
     def _encode_thread(self, thread: types.beta.Thread) -> Thread:
         return {
@@ -104,7 +115,7 @@ class OpenAIAssistant:
             "thread_id": message.thread_id,
         }
     
-    def _encode_run(self, run: types.beta.threads.Run) -> Run:
+    def encode_run(self, run: types.beta.threads.Run) -> Run:
         return {
             "id": run.id,
             "assistant_id": run.assistant_id,

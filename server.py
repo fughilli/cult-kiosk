@@ -76,7 +76,9 @@ def run_thread(thread_id: str):
 @application.route('/threads/<thread_id>/runs/<run_id>', methods=['GET'])
 @limiter.limit("2/second;60/minute;1000/hour;2000/day", override_defaults=True)
 def get_thread_run(thread_id:str, run_id: str):
-    return jsonify({'run': bot.get_run(thread_id, run_id)})
+    run = bot.get_run(thread_id, run_id)
+    check_for_action_required(thread_id, run)
+    return jsonify({'run': bot.encode_run(run)})
 
 # cancel run status
 @application.route('/threads/<thread_id>/runs/<run_id>', methods=['DELETE'])
@@ -105,25 +107,12 @@ def accept():
     try:
         uuid = request.args.get('uuid')
         logger.info(f"/accept invoked for applicant with uuid {uuid}")
-        applicant = passed_test_queue.pop(uuid)
-        logger.info(f"Accepting applicant: {applicant}")
-        accepted_applicants[uuid] = applicant
+        app = passed_test_queue.pop(uuid)
+        logger.info(f"Accepting applicant: {app}")
+        accepted_applicants[uuid] = app
         return jsonify(success=True)
     except Exception as e:
         logger.info(f"Failed to accept: {e}")
-        return jsonify(success=False)
-
-
-@application.route('/queue_passed')
-def queue_passed():
-    try:
-        logger.info(f"/queue_passed with args {request.args}")
-        applicant = applicant.Applicant(name=request.args.get('name'),
-                                        uuid=str(uuid.uuid4()))
-        logger.info(f"Queueing applicant: {applicant}")
-        passed_test_queue[applicant.uuid] = applicant
-        return jsonify(success=True)
-    except:
         return jsonify(success=False)
 
 @application.errorhandler(429)
@@ -134,6 +123,30 @@ def ratelimit_handler(e):
 def handle_exception(e):
     logger.error(e)
     return make_response(jsonify(error=str(e)), 500)
+
+def check_for_action_required(thread_id, run):
+    if run.status == "requires_action":
+        try:
+            tool_call = run.required_action.submit_tool_outputs.tool_calls[0]
+            args = json.loads(tool_call.function.arguments)
+            if tool_call.function.name == "passed":
+                name =args.get("name", None)
+                if name is None:
+                    raise Exception("name is required")
+                queue_applicant(name)
+                success = True
+        except Exception as ex:
+            logger.error(f"failed to take action: {ex}")
+            success=False
+        finally:
+            bot.respond_to_action(thread_id, run.id, tool_call.id, success)
+
+def queue_applicant(name):
+    logger.info(f"queue passed for name: {name}")
+    app = applicant.Applicant(name=name,
+                                        uuid=str(uuid.uuid4()))
+    logger.info(f"queueing applicant: {app}")
+    passed_test_queue[app.uuid] = app
 
 # run the app.
 if __name__ == "__main__":
