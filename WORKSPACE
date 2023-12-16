@@ -12,6 +12,12 @@ http_archive(
     url = "https://github.com/bazelbuild/rules_python/releases/download/0.26.0/rules_python-0.26.0.tar.gz",
 )
 
+http_archive(
+    name = "bazoku",
+    sha256 = "1fced00d0658a6026dda3f1681dbdadbefd9e1c06fb7b95b7ce72a31ce06b512",
+    urls = ["https://github.com/salesforce/bazoku/releases/download/v0.3.0/bazoku-v0.3.0.tar.gz"],
+)
+
 load("@rules_python//python:repositories.bzl", "py_repositories", "python_register_toolchains")
 
 py_repositories()
@@ -20,6 +26,9 @@ python_register_toolchains(
     name = "python3_10",
     python_version = "3.10",
 )
+
+load("@bazoku//tools:deps.bzl", "bazoku_deps")
+bazoku_deps()
 
 load("@python3_10//:defs.bzl", "interpreter")
 load("@rules_python//python:pip.bzl", "pip_parse")
