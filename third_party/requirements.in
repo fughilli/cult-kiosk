@@ -5,3 +5,4 @@ pygame
 qrcode[PIL]
 requests
 openai
+RPi.GPIO

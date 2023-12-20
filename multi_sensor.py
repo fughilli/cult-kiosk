@@ -1,7 +1,8 @@
 import threading
 import time
-import RPi.GPIO as GPIO
 import logging
+
+from gpio_shim import GPIO
 
 # Configure logging
 logging.basicConfig(level=logging.DEBUG,
@@ -24,28 +25,35 @@ class MultiSensor:
         self.pull_up_down = pull_up_down
         self.handlers = []
         self.pin_states = {pin: False for pin in gpio_pins}
+        self.start_time = None
         self.lock = threading.Lock()
         self.active_timer = None
 
         for pin in gpio_pins:
-            GPIO.setup(pin, GPIO.IN, pull_up_down)
+            if pull_up_down is not None:
+                GPIO.setup(pin, GPIO.IN, pull_up_down)
+            else:
+                GPIO.setup(pin, GPIO.IN)
+            logging.debug("Setup GPIO pin %s with trigger mode %s", pin,
+                          trigger_mode)
             GPIO.add_event_detect(pin,
                                   trigger_mode,
                                   callback=self._pin_callback,
                                   bouncetime=500)
-            logging.debug("Setup GPIO pin %s with trigger mode %s", pin,
-                          trigger_mode)
 
     def _pin_callback(self, pin):
         logging.debug("Pin callback triggered for pin: %s", pin)
         with self.lock:
-            self.pin_states[pin] = GPIO.input(pin)
+            self.pin_states[pin] = not GPIO.input(pin)
             logging.debug("Pin states updated: %s", self.pin_states)
 
             if all(self.pin_states.values()):
+                if self.start_time is None:
+                    self.start_time = time.time()
                 logging.debug("All pins are asserted. Starting timer.")
                 self._start_timer()
             else:
+                self.start_time = None
                 logging.debug("Not all pins are asserted. Canceling timer.")
                 self._cancel_timer()
 
@@ -75,6 +83,7 @@ class MultiSensor:
                 )
                 for handler in self.handlers:
                     threading.Thread(target=handler).start()
+                self.start_time = None
             else:
                 logging.debug(
                     "Timer expired but not all pins are asserted. Not firing handlers."
@@ -83,3 +92,11 @@ class MultiSensor:
     def register(self, handler):
         logging.debug("Handler registered.")
         self.handlers.append(handler)
+
+    def progress(self):
+        with self.lock:
+            if self.start_time is None or not all(self.pin_states.values()):
+                return 0.0
+            elapsed_time = time.time() - self.start_time
+            progress = elapsed_time / self.mutual_duration_sec
+            return min(1.0, progress)  # Ensure progress does not exceed 1.0
