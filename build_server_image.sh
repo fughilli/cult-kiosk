@@ -13,4 +13,5 @@ chmod a+w "docker_build/${wheel_basename}"
 
 cd docker_build
 
+export DOCKER_DEFAULT_PLATFORM=linux/amd64
 docker build -t cult_server --build-arg="SERVER_WHEEL_FILE=${wheel_basename}" .
