@@ -18,21 +18,13 @@ html {
   box-sizing: inherit;
 }
 
-@font-face {
-  font-family: "PX Sans Nouveaux";
-  src:
-    url("../fonts/px_sans_nouveaux.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-}
-
 body {
   display: flex;
   justify-content: center;
   align-items: center;
   height: 100vh;
   background-image: var(--body-bg);
-  font-family: 'PX Sans Nouveaux', sans-serif;
+  font-family: Helvetica, sans-serif;
 }
 
 .msger {
@@ -44,9 +36,9 @@ body {
   margin: 25px 10px;
   height: calc(100% - 50px);
   border: var(--border);
-  border-radius: 0px;
+  border-radius: 5px;
   background: var(--msger-bg);
-  box-shadow: 0 15px 15px -5px rgba(40, 40, 40, 1);
+  box-shadow: 0 15px 15px -5px rgba(0, 0, 0, 0.2);
 }
 
 .msger-header {
@@ -88,7 +80,7 @@ body {
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
-  border-radius: 0%;
+  border-radius: 50%;
 }
 .msg-img-bot {
   background-image: url("../images/bot_avatar.png");
@@ -97,9 +89,9 @@ body {
   background-image: url("../images/user_avatar.png");
 }
 .msg-bubble {
-  max-width: 450px;
+  max-width: 75%;
   padding: 15px;
-  border-radius: 0px;
+  border-radius: 15px;
   background: var(--left-msg-bg);
 }
 .msg-info {
@@ -141,7 +133,7 @@ body {
 .msger-inputarea * {
   padding: 10px;
   border: none;
-  border-radius: 0px;
+  border-radius: 3px;
   font-size: 1em;
 }
 .msger-input {
@@ -162,7 +154,7 @@ body {
 
 .msger-chat {
   background-image: url("../images/background.png");
-  background-size: cover; /* Cover the entire div */
+  background-size: cover;  /* Cover the entire div */
   background-repeat: no-repeat;
 }
 
