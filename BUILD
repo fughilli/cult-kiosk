@@ -3,7 +3,7 @@ load("@rules_python//python:packaging.bzl", "py_package", "py_wheel")
 load("//:defs.bzl", "requirements")
 
 py_library(
-    name = "main",
+    name = "main_lib",
     srcs = ["main.py"],
     data = [
         ":PixelOperator8.ttf",
@@ -11,14 +11,28 @@ py_library(
         ":wifi_small.gif",
     ],
     deps = [
+        ":animation_controller",
         ":backend",
+        ":gpio_shim",
+        ":multi_sensor",
+        ":progress_bar",
         ":wheel_resources",
-    ],
+    ] + requirements([
+        "qrcode",
+        "pillow",
+    ]),
+)
+
+py_binary(
+    name = "main",
+    srcs = [":main_stub.py"],
+    main = ":main_stub.py",
+    deps = [":main_lib"],
 )
 
 py_package(
     name = "main_pkg",
-    deps = [":main"],
+    deps = [":main_lib"],
 )
 
 py_wheel(
@@ -30,6 +44,7 @@ py_wheel(
         "pygame",
         "qrcode[PIL]",
         "requests",
+        "RPi.GPIO",
     ],
     version = "0.0.1",
     deps = [":main_pkg"],
@@ -136,4 +151,27 @@ config_setting(
     values = {
         "define": "wheel_build=true",
     },
+)
+
+py_library(
+    name = "multi_sensor",
+    srcs = [":multi_sensor.py"],
+    deps = [":gpio_shim"],
+)
+
+py_library(
+    name = "progress_bar",
+    srcs = [":progress_bar.py"],
+    deps = requirements(["pygame"]),
+)
+
+py_library(
+    name = "gpio_shim",
+    srcs = [":gpio_shim.py"],
+    #deps = requirements(["RPi.GPIO"]),
+)
+
+py_library(
+    name = "animation_controller",
+    srcs = [":animation_controller.py"],
 )

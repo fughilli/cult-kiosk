@@ -1,4 +1,5 @@
 import argparse
+import atexit
 import pygame
 import enum
 import qrcode
@@ -9,15 +10,20 @@ import threading
 from io import BytesIO
 import PIL
 from typing import Optional
+from gpio_shim import GPIO
 
 import backend
 
 import wheel_resources
 
+import animation_controller
+import multi_sensor
+import progress_bar
+
 FONT_NAME = wheel_resources.Rlocation("cult-kiosk/PixelOperator8.ttf")
 TITLE_TEXT = "DigiCult® Enrollment System"
 VERSION_TEXT = "daemonic-v.66.6+g93a81b9"
-QR_PAYLOAD = "https://digi.cult/enroll"
+QR_PAYLOAD = "fugmba:5010"
 
 
 class Scene:
@@ -202,18 +208,31 @@ class GifScene(Scene):
             Element(surface=self.frames[0], position=self.position)
         ]
 
-        self.elements = self.base_elements + self.gif_elements
+        self.title_elements = []
+
+        self.elements = self.base_elements + self.gif_elements + self.title_elements
+
+        self.progress_getter = None
+
+        self.progbar = progress_bar.ProgressBar(100, 400, 600, 32,
+                                                (100, 100, 100), (0, 220, 0))
 
         self.reset()
 
+    def set_progress_getter(self, progress_getter):
+        self.progress_getter = progress_getter
+
     def set_title(self, title):
-        title_surface = self.draw_text(title, self.version_font,
+        title_surface = self.draw_text(title, self.title_font,
                                        (255, 255, 255))
         title_elements = [Element(surface=title_surface, position=(20, 20))]
         title_elements[0].tween_progress = 1
-        title_elements[0].is_tweening = True
+        title_elements[0].is_tweening = False
 
-        self.elements = self.base_elements + self.gif_elements + title_elements
+        self.title_elements = title_elements
+
+        self.elements = self.base_elements + self.gif_elements + self.title_elements
+        print(f"set_title, elements are: {self.elements}")
 
     def load_gif_frames(self, gif_path):
         pil_image = PIL.Image.open(gif_path)
@@ -239,9 +258,14 @@ class GifScene(Scene):
                                 position=self.position)
                     ]
                     self.gif_elements[-1].is_tweening = True
-                    self.elements = self.base_elements + self.gif_elements
+                    self.elements = self.base_elements + self.gif_elements + self.title_elements
 
         super().draw()
+
+        if self.progress_getter:
+            progress = self.progress_getter()
+            self.progbar.set_progress(progress)
+            self.progbar.draw(self.screen)
 
 
 class State(enum.Enum):
@@ -293,7 +317,17 @@ class StateMachine:
             self.next_state = None
 
 
+def fire_solenoid():
+    GPIO.output(4, True)
+    time.sleep(0.25)
+    GPIO.output(4, False)
+
+
 def main():
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setup(4, GPIO.OUT)
+    GPIO.output(4, False)
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--host",
                         type=str,
@@ -303,10 +337,20 @@ def main():
                         type=int,
                         default=5010,
                         help="TCP port to access the server on.")
+    parser.add_argument("--touch-duration",
+                        type=float,
+                        default=3.0,
+                        help="Touch duration in seconds.")
+
 
     args = parser.parse_args()
 
     applicants = {}
+
+    anim_control = animation_controller.get_animation_controller()
+
+    m = multi_sensor.MultiSensor(gpio_pins=[2, 3], mutual_duration_sec=args.touch_duration)
+
     # Initialize Pygame
     pygame.init()
 
@@ -349,6 +393,18 @@ def main():
 
     machine = StateMachine(transition_func, backend_instance.approve_applicant)
 
+    m.handlers.append(machine.touch)
+    m.handlers.append(fire_solenoid)
+
+    scenes['scan_thumb'].set_progress_getter(m.progress)
+
+    def exit_handler():
+        # Quit Pygame
+        pygame.quit()
+        anim_control.stop()
+        GPIO.cleanup()
+    atexit.register(exit_handler)
+
     # Main loop
     running = True
     last_frame_time = time.time()
@@ -377,8 +433,16 @@ def main():
             print(f"Got applicant from backend: {applicant}")
             applicants[applicant.uuid] = applicant
             scenes['scan_thumb'].set_title(
-                f"{applicant.name}:\nScan Thumb to Enroll")
+                f"{str(applicant.name).upper()}: Scan Thumb to Enroll")
             machine.process_applicant(applicant)
+
+        if machine.state == State.WAITING_TOUCH:
+            if m.progress() > 0:
+                anim_control.set_animation(2)
+            else:
+                anim_control.set_animation(1)
+        else:
+            anim_control.set_animation(0)
 
         # Clear the screen
         screen.fill((0, 0, 0))
@@ -397,9 +461,6 @@ def main():
         machine.poll()
 
         time.sleep(0.01)
-
-    # Quit Pygame
-    pygame.quit()
 
 
 if __name__ == "__main__":
