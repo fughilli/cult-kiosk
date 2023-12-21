@@ -16,7 +16,7 @@ limiter_logger.setLevel(logging.DEBUG)
 
 bot = openai_assistant.OpenAIAssistant()
 
-passed_test_queue = {"123": applicant.Applicant(name="stanley", uuid="123")}
+passed_test_queue = {}
 accepted_applicants = {}
 host = "0.0.0.0"
 port = 5010
@@ -30,7 +30,8 @@ limiter = Limiter(
     app=application,
     # https://flask-limiter.readthedocs.io/en/stable/strategies.html#rate-limiting-strategies
     strategy="fixed-window",
-    application_limits=["100000 per day", "10000 per hour"], # shared by all endpoints
+    application_limits=["100000 per day",
+                        "10000 per hour"],  # shared by all endpoints
     application_limits_per_method=True,
     # https://flask-limiter.readthedocs.io/en/stable/recipes.html#meta-limits
     default_limits=["3 per second", "10 per minute", "100 per hour"],
@@ -38,9 +39,11 @@ limiter = Limiter(
     storage_uri="memory://",
 )
 
+
 def parse_json(jsonb: bytes):
     json_string = jsonb.decode('utf-8')
     return json.loads(json_string)
+
 
 # start a chat and fetch the thread
 @application.route('/')
@@ -51,7 +54,10 @@ def load_chat(thread_id=None):
         thread_id = bot.create_thread()
         logger.info(f"created new thread with id: {thread_id}")
     server_url = f"http://{host}:{port}"
-    return render_template('index.html', thread_id=thread_id, server_url=server_url)
+    return render_template('index.html',
+                           thread_id=thread_id,
+                           server_url=server_url)
+
 
 # send message to a thread
 @application.route('/threads/<thread_id>/messages', methods=['POST'])
@@ -62,28 +68,33 @@ def send_message(thread_id: str):
 
     return jsonify({'message': bot.send_message(thread_id, message)})
 
+
 # get messages on the thread
 @application.route('/threads/<thread_id>/messages', methods=['GET'])
 def get_messages(thread_id: str):
     return jsonify({'messages': bot.retrieve_thread_messages(thread_id)})
+
 
 # run a thread
 @application.route('/threads/<thread_id>/runs', methods=['POST'])
 def run_thread(thread_id: str):
     return jsonify({'run': bot.run_thread(thread_id)})
 
+
 # check run status
 @application.route('/threads/<thread_id>/runs/<run_id>', methods=['GET'])
 @limiter.limit("2/second;60/minute;1000/hour;2000/day", override_defaults=True)
-def get_thread_run(thread_id:str, run_id: str):
+def get_thread_run(thread_id: str, run_id: str):
     run = bot.get_run(thread_id, run_id)
     check_for_action_required(thread_id, run)
     return jsonify({'run': bot.encode_run(run)})
 
+
 # cancel run status
 @application.route('/threads/<thread_id>/runs/<run_id>', methods=['DELETE'])
-def cancel_thread_run(thread_id:str, run_id: str):
+def cancel_thread_run(thread_id: str, run_id: str):
     return jsonify({'run': bot.cancel_run(thread_id, run_id)})
+
 
 @application.route('/passed')
 def passed():
@@ -115,14 +126,18 @@ def accept():
         logger.info(f"Failed to accept: {e}")
         return jsonify(success=False)
 
+
 @application.errorhandler(429)
 def ratelimit_handler(e):
-    return make_response(jsonify(error=f"slow down! rate-limit exceeded: {e.description}"), 429)
+    return make_response(
+        jsonify(error=f"slow down! rate-limit exceeded: {e.description}"), 429)
+
 
 @application.errorhandler(Exception)
 def handle_exception(e):
     logger.error(e)
     return make_response(jsonify(error=str(e)), 500)
+
 
 def check_for_action_required(thread_id, run):
     if run.status == "requires_action":
@@ -130,23 +145,24 @@ def check_for_action_required(thread_id, run):
             tool_call = run.required_action.submit_tool_outputs.tool_calls[0]
             args = json.loads(tool_call.function.arguments)
             if tool_call.function.name == "passed":
-                name =args.get("name", None)
+                name = args.get("name", None)
                 if name is None:
                     raise Exception("name is required")
                 queue_applicant(name)
                 success = True
         except Exception as ex:
             logger.error(f"failed to take action: {ex}")
-            success=False
+            success = False
         finally:
             bot.respond_to_action(thread_id, run.id, tool_call.id, success)
 
+
 def queue_applicant(name):
     logger.info(f"queue passed for name: {name}")
-    app = applicant.Applicant(name=name,
-                                        uuid=str(uuid.uuid4()))
+    app = applicant.Applicant(name=name, uuid=str(uuid.uuid4()))
     logger.info(f"queueing applicant: {app}")
     passed_test_queue[app.uuid] = app
+
 
 # run the app.
 def main():
@@ -179,8 +195,9 @@ def main():
         f"http://{host}:{port}",
     ]
     CORS(application, origins=allowed_origins)
-    
+
     application.run(host=host, port=port)
+
 
 if __name__ == "__main__":
     main()

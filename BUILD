@@ -11,6 +11,7 @@ py_library(
         ":wifi_small.gif",
     ],
     deps = [
+        ":animation_controller",
         ":backend",
         ":gpio_shim",
         ":multi_sensor",
@@ -168,4 +169,9 @@ py_library(
     name = "gpio_shim",
     srcs = [":gpio_shim.py"],
     #deps = requirements(["RPi.GPIO"]),
+)
+
+py_library(
+    name = "animation_controller",
+    srcs = [":animation_controller.py"],
 )

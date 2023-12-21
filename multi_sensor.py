@@ -44,7 +44,7 @@ class MultiSensor:
     def _pin_callback(self, pin):
         logging.debug("Pin callback triggered for pin: %s", pin)
         with self.lock:
-            self.pin_states[pin] = not GPIO.input(pin)
+            self.pin_states[pin] = GPIO.input(pin)
             logging.debug("Pin states updated: %s", self.pin_states)
 
             if all(self.pin_states.values()):
