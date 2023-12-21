@@ -89,7 +89,7 @@
     background-image: url("../images/user_avatar.png");
   }
   .msg-bubble {
-    max-width: 450px;
+    max-width: 75%;
     padding: 15px;
     border-radius: 15px;
     background: var(--left-msg-bg);
