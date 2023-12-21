@@ -9,14 +9,14 @@ $(document).ready(function () {
   console.log("Thread ID:", threadId);
   console.log("Server URL:", serverURL);
 
-  const BOT_NAME = "Cult Leader";
-  const USER_NAME = "Prospect";
+  const BOT_NAME = "Blinko";
+  const USER_NAME = "Guest User 1";
 
   // add initial message to prompt the user to interact
   appendMessage({
     role: "assistant",
     created_at: Date.now() / 1000, // appendMessage multiplies created_at by 1000 to get milliseconds
-    content: "Hello dear prospect! What is your name? 😈",
+    content: "Hi, it looks like you're trying to join a cult! Maybe I can help you with that... what is your name?",
   });
 
   // load messages
