@@ -365,7 +365,7 @@ def main():
     # Create an instance of IdleScene with a payload
     scenes = {
         "idle":
-        IdleScene(screen, QR_PAYLOAD),
+        IdleScene(screen, args.host),
         "communicating":
         GifScene(screen,
                  wheel_resources.Rlocation("cult-kiosk/wifi_small.gif"), 1,
