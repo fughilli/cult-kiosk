@@ -25,16 +25,34 @@ We use Docker images to deploy to Heroku. You need to build the image first by r
 
 1. log into heroku and heroku container registry:
 
-> heroku container:login
+```bash
+heroku login
+heroku container:login
+docker login --username=_ --password=$(heroku auth:token) registry.heroku.com
+```
 
-> docker login --username=_ --password=$(heroku auth:token) registry.heroku.com
+2. tag and push the image:
 
-1. tag and push the image:
+```bash
+docker tag cult_server registry.heroku.com/cult-kiosk/web
+docker push registry.heroku.com/cult-kiosk/web
+```
 
-> docker tag cult_server registry.heroku.com/cult-kiosk/web
+3. Set environment variables (only need to do this once for a new heroku app):
 
-> docker push registry.heroku.com/cult-kiosk/web
+```bash
+heroku config:set ENV=prod
+heroku config:set OPENAI_API_KEY=<OPENAI_API_KEY>
+```
 
-1. release the image:
+4. release the image:
 
-> heroku container:release web
+```bash
+heroku container:release web
+```
+
+5. check the app logs to see if the deployment was successful:
+
+```bash
+heroku logs --tail
+```
