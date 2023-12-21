@@ -21,7 +21,13 @@ NOTE: Once you open the window, the URL changes to include `/<thread_id>`. Pleas
 
 ### Deploy to Heroku
 
-We use Docker images to deploy to Heroku. You need to build the image first by running `./build_server_image.sh` script and then you need to:
+We use Docker images to deploy to Heroku:
+
+1. add heroku remote
+
+```bash
+heroku git:remote -a blood-cult-server
+```
 
 1. log into heroku and heroku container registry:
 
@@ -31,11 +37,12 @@ heroku container:login
 docker login --username=_ --password=$(heroku auth:token) registry.heroku.com
 ```
 
-2. tag and push the image:
+2. build, tag, and push the image:
 
 ```bash
-docker tag cult_server registry.heroku.com/cult-kiosk/web
-docker push registry.heroku.com/cult-kiosk/web
+./build_server_image.sh
+docker tag cult_server registry.heroku.com/blood-cult-server/web
+docker push registry.heroku.com/blood-cult-server/web
 ```
 
 3. Set environment variables (only need to do this once for a new heroku app):

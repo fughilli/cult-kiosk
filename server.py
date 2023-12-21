@@ -11,7 +11,7 @@ import os
 import applicant
 import openai_assistant
 
-heroku_host="https://cult-kiosk-631d4c654a6c.herokuapp.com"
+heroku_host="https://blood-cult-server-e99def8e832c.herokuapp.com"
 
 logger = logging.getLogger()
 limiter_logger = logging.getLogger("flask-limiter")
