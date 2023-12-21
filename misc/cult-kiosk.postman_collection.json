@@ -1,130 +1,100 @@
 {
-	"info": {
-		"_postman_id": "8dc774e4-0ab4-4c0b-b3e7-10ce7c728aad",
-		"name": "cult-kiosk",
-		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "550104"
-	},
-	"item": [
-		{
-			"name": "/threads/:thread_id",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/threads/{{thread_id}}",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"threads",
-						"{{thread_id}}"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "/threads/:thread_id/messages",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/threads/{{thread_id}}/messages",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"threads",
-						"{{thread_id}}",
-						"messages"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "/threads/:thread_id/messages",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"body": {
-					"mode": "raw",
-					"raw": "{\n    \"message\": \"My name is Armin and I like Blood 🩸\"\n}",
-					"options": {
-						"raw": {
-							"language": "json"
-						}
-					}
-				},
-				"url": {
-					"raw": "{{base_url}}/threads/{{thread_id}}/messages",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"threads",
-						"{{thread_id}}",
-						"messages"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "/threads/:thread_id/run",
-			"request": {
-				"method": "POST",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/threads/{{thread_id}}/messages",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"threads",
-						"{{thread_id}}",
-						"messages"
-					]
-				}
-			},
-			"response": []
-		},
-		{
-			"name": "/threads/:thread_id/runs/:run_id",
-			"request": {
-				"method": "GET",
-				"header": [],
-				"url": {
-					"raw": "{{base_url}}/threads/{{thread_id}}/runs/:run_id",
-					"host": [
-						"{{base_url}}"
-					],
-					"path": [
-						"threads",
-						"{{thread_id}}",
-						"runs",
-						":run_id"
-					],
-					"variable": [
-						{
-							"key": "run_id",
-							"value": ""
-						}
-					]
-				}
-			},
-			"response": []
-		}
-	],
-	"variable": [
-		{
-			"key": "base_url",
-			"value": "http://127.0.0.1:5000"
-		},
-		{
-			"key": "thread_id",
-			"value": "thread_7Yz9OK7gGFa5pcmTCRxzpkF5"
-		}
-	]
+  "info": {
+    "_postman_id": "8dc774e4-0ab4-4c0b-b3e7-10ce7c728aad",
+    "name": "cult-kiosk",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "550104"
+  },
+  "item": [
+    {
+      "name": "/threads/:thread_id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/threads/{{thread_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["threads", "{{thread_id}}"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "/threads/:thread_id/messages",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/threads/{{thread_id}}/messages",
+          "host": ["{{base_url}}"],
+          "path": ["threads", "{{thread_id}}", "messages"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "/threads/:thread_id/messages",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"message\": \"My name is Armin and I like Blood 🩸\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/threads/{{thread_id}}/messages",
+          "host": ["{{base_url}}"],
+          "path": ["threads", "{{thread_id}}", "messages"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "/threads/:thread_id/run",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/threads/{{thread_id}}/messages",
+          "host": ["{{base_url}}"],
+          "path": ["threads", "{{thread_id}}", "messages"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "/threads/:thread_id/runs/:run_id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/threads/{{thread_id}}/runs/:run_id",
+          "host": ["{{base_url}}"],
+          "path": ["threads", "{{thread_id}}", "runs", ":run_id"],
+          "variable": [
+            {
+              "key": "run_id",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5010"
+    },
+    {
+      "key": "thread_id",
+      "value": "thread_7Yz9OK7gGFa5pcmTCRxzpkF5"
+    }
+  ]
 }

@@ -6,9 +6,12 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 import json
 import uuid
+import os
 
 import applicant
 import openai_assistant
+
+heroku_host="https://cult-kiosk-631d4c654a6c.herokuapp.com"
 
 logger = logging.getLogger()
 limiter_logger = logging.getLogger("flask-limiter")
@@ -19,7 +22,8 @@ bot = openai_assistant.OpenAIAssistant()
 passed_test_queue = {}
 accepted_applicants = {}
 host = "0.0.0.0"
-port = 5010
+port = os.environ.get("PORT", "5010")
+env = os.environ.get("ENV", "local")
 
 # EB looks for an 'application' callable by default.
 application = Flask(__name__)
@@ -34,7 +38,7 @@ limiter = Limiter(
                         "10000 per hour"],  # shared by all endpoints
     application_limits_per_method=True,
     # https://flask-limiter.readthedocs.io/en/stable/recipes.html#meta-limits
-    default_limits=["3 per second", "10 per minute", "100 per hour"],
+    default_limits=["5 per second", "20 per minute", "200 per hour"],
     default_limits_per_method=True,
     storage_uri="memory://",
 )
@@ -54,6 +58,8 @@ def load_chat(thread_id=None):
         thread_id = bot.create_thread()
         logger.info(f"created new thread with id: {thread_id}")
     server_url = f"http://{host}:{port}"
+    if env == "prod":
+        server_url = heroku_host
     return render_template('index.html',
                            thread_id=thread_id,
                            server_url=server_url)
@@ -83,7 +89,7 @@ def run_thread(thread_id: str):
 
 # check run status
 @application.route('/threads/<thread_id>/runs/<run_id>', methods=['GET'])
-@limiter.limit("2/second;60/minute;1000/hour;2000/day", override_defaults=True)
+@limiter.limit("4/second;100/minute;1000/hour;2000/day", override_defaults=True)
 def get_thread_run(thread_id: str, run_id: str):
     run = bot.get_run(thread_id, run_id)
     check_for_action_required(thread_id, run)
@@ -179,7 +185,7 @@ def main():
                         help="Where to host the server.")
     parser.add_argument("--port",
                         type=int,
-                        default=port,
+                        default=int(port),
                         help="TCP port to open for the server.")
 
     args = parser.parse_args()
@@ -191,7 +197,7 @@ def main():
     port = args.port
 
     allowed_origins = [
-        # "https://subdomain.example.com"
+        heroku_host,
         f"http://{host}:{port}",
     ]
     CORS(application, origins=allowed_origins)

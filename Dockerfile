@@ -8,6 +8,4 @@ COPY $SERVER_WHEEL_FILE /app/
 
 RUN pip install /app/*.whl
 
-EXPOSE 5010
-
-ENTRYPOINT ["server"]
+CMD ["server"]
