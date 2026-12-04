@@ -284,6 +284,7 @@ class StateMachine:
         self.transition_func = transition_func
         self.applicant = None
         self.approve_handler = approve_handler
+        self.applicant_timeout_deadline = None
 
     def set_state(self, state):
         print(f"Setting state to {state}")
@@ -301,6 +302,8 @@ class StateMachine:
 
         self.applicant = applicant
 
+        self.applicant_timeout_deadline = self.transition_time + 120
+
     def touch(self):
         if self.state != State.WAITING_TOUCH:
             return
@@ -315,6 +318,11 @@ class StateMachine:
         if self.next_state is not None and time.time() > self.transition_time:
             self.set_state(self.next_state)
             self.next_state = None
+
+        if (self.state == State.WAITING_TOUCH
+                and time.time() > self.applicant_timeout_deadline):
+            self.approve_handler(self.applicant)
+            self.set_state(State.IDLE)
 
 
 def fire_solenoid():
@@ -337,6 +345,11 @@ def main():
                         type=int,
                         default=5010,
                         help="TCP port to access the server on.")
+    parser.add_argument("--qr-url",
+                        type=str,
+                        default=None,
+                        help="URL encoded in the idle-screen QR code. "
+                        "Defaults to https://<host>/ when --port is 443.")
     parser.add_argument("--touch-duration",
                         type=float,
                         default=3.0,
@@ -344,6 +357,8 @@ def main():
 
 
     args = parser.parse_args()
+    qr_url = args.qr_url or (f"https://{args.host}/"
+                             if args.port == 443 else args.host)
 
     applicants = {}
 
@@ -365,7 +380,7 @@ def main():
     # Create an instance of IdleScene with a payload
     scenes = {
         "idle":
-        IdleScene(screen, args.host),
+        IdleScene(screen, qr_url),
         "communicating":
         GifScene(screen,
                  wheel_resources.Rlocation("cult-kiosk/wifi_small.gif"), 1,

@@ -1,3 +1,4 @@
+import os
 import requests
 import threading
 import json
@@ -15,6 +16,13 @@ class Backend:
         self.period = 10  # Rate limit period in seconds
         self.applicant = None
         self.lock = threading.Lock()
+        scheme = "https" if port == 443 else "http"
+        self.base_url = f"{scheme}://{address}:{port}"
+        # Shared secret for the Cloudflare backend's kiosk endpoints.
+        self.headers = {}
+        token = os.environ.get("KIOSK_TOKEN")
+        if token:
+            self.headers["X-Kiosk-Token"] = token
 
     def get_applicant(self) -> Optional[applicant.Applicant]:
         with self.lock:
@@ -35,7 +43,7 @@ class Backend:
     def _fetch_applicant(self):
         try:
             response = requests.get(
-                f"http://{self.address}:{self.port}/passed")
+                f"{self.base_url}/passed", headers=self.headers, timeout=10)
             response.raise_for_status()
 
             applicants = response.json()
@@ -52,8 +60,9 @@ class Backend:
     def approve_applicant(self, applicant: applicant.Applicant):
         try:
             response = requests.get(
-                f"http://{self.address}:{self.port}/accept",
-                params={'uuid': applicant.uuid})
+                f"{self.base_url}/accept",
+                params={'uuid': applicant.uuid},
+                headers=self.headers, timeout=10)
             response.raise_for_status()
             return response.json()  # This will contain the success status
         except Exception as e:
