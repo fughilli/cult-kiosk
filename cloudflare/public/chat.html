@@ -1,28 +1,89 @@
 <!DOCTYPE html>
-<html>
+<html class="crt-on">
 
 <head>
     <meta charset="utf-8">
-    <title>DigiCult® Enrollment System</title>
+    <title>FugCult® Enrollment System</title>
     <link rel="stylesheet" type="text/css" href="/static/css/style.css">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script>
+        // Screen grid pixel (--g, ~3 CSS px): a whole, odd number of device
+        // pixels, so the pixelate filter and the pixel font line up exactly.
+        (function () {
+            var dpr = window.devicePixelRatio || 1;
+            // Narrow phones get a finer grid, so the (grid-sized) font is smaller.
+            var target = Math.min(window.innerWidth, screen.width || 9999) < 400 ? 2.4 : 3;
+            var cell = 2 * Math.round((target * dpr - 1) / 2) + 1;
+            window.CRT_GRID = { dpr: dpr, cell: cell, g: cell / dpr };
+            // WebKit (every iOS browser, desktop Safari) renders the #crt-pixelate
+            // filter chain as nothing at all: skip it there. The pixel font is
+            // already on the grid, so only bubble edges lose their stair-steps.
+            var ua = navigator.userAgent;
+            var webkit = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+                (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua));
+            if (webkit) document.documentElement.classList.add("crt-nopixel");
+            document.documentElement.style.setProperty("--g", cell / dpr + "px");
+        })();
+    </script>
+
+    <!-- resizes-content: the on-screen keyboard shrinks the layout (Android), so the tube re-fits -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover">
+    <!-- Black browser bars blend into the bezel (iOS can't hide them) -->
+    <meta name="theme-color" content="#000000">
 </head>
 
 <body class="body">
+    <!-- Everything inside #crt-screen is warped onto the curved tube (crt.js) -->
+    <div id="crt-screen">
+    <!-- The picture: powers on dot -> line -> rectangle (style.css) -->
+    <div id="crt-content">
     <section class="msger">
         <header class="msger-header">
             <div class="msger-header-title">
-                🩸 JOIN US!
+                JOIN US!
             </div>
+            <div class="msger-header-meter" title="Offering meter"></div>
         </header>
-        <main class="msger-chat"></main>
+        <div class="msger-body">
+            <main class="msger-chat"></main>
+            <!-- Win2k scrollbar (retro-scroll.js); the native one is hidden -->
+            <div class="w2k-sb" aria-hidden="true">
+                <div class="w2k-sb-btn w2k-sb-up"><i></i></div>
+                <div class="w2k-sb-track"><div class="w2k-sb-thumb"></div></div>
+                <div class="w2k-sb-btn w2k-sb-down"><i></i></div>
+            </div>
+        </div>
         <form class="msger-inputarea">
             <input type="text" class="msger-input" id="submit-text" maxlength="500" autocomplete="off"
-                placeholder="Enter your message...">
+                placeholder="Speak, mortal...">
             <button type="submit" class="msger-send-btn" id="submit-button">Send</button>
         </form>
     </section>
+    </div>
+    <div id="crt-dot" aria-hidden="true"></div>
+    </div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <!-- Quantise the UI to the 3px screen grid: keep the centre sample of each
+             3x3 block, then grow it back over the block. -->
+        <filter id="crt-pixelate" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feFlood x="1" y="1" width="1" height="1" />
+            <feComposite width="3" height="3" />
+            <feTile result="grid" />
+            <feComposite in="SourceGraphic" in2="grid" operator="in" />
+            <feMorphology operator="dilate" radius="1" />
+        </filter>
+        <filter id="crt-warp" x="0" y="0" width="1" height="1" filterUnits="userSpaceOnUse"
+            color-interpolation-filters="sRGB">
+            <feImage id="crt-warp-map" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map" />
+            <feDisplacementMap id="crt-warp-disp" in="SourceGraphic" in2="map" scale="0"
+                xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+    </svg>
+    <!-- CRT overlay: drawn over everything, never intercepts input (see crt.js) -->
+    <canvas id="crt-mask" aria-hidden="true"></canvas>
+    <div id="crt-glow" aria-hidden="true"></div>
+    <script src="/static/js/retro-scroll.js"></script>
     <script src="/static/js/chat.js"></script>
+    <script src="/static/js/crt.js"></script>
 </body>
 
 </html>

@@ -66,6 +66,25 @@ def red_chaser_animation_fast(num_leds, t):
     return colors
 
 
+BLINK_PERIOD = 0.5  # seconds per red blink: lit for the first half
+
+
+def red_blink_animation(num_leds, t):
+    """Whole ring blinks red: a touch the kiosk isn't asking for.
+
+    t counts from when the animation started, so a touch always opens with a
+    lit pulse."""
+    on = (t % BLINK_PERIOD) < BLINK_PERIOD / 2
+    return [(255, 0, 0) if on else (0, 0, 0)] * num_leds
+
+
+def blink_pulse_end(t):
+    """Time (relative to the animation start) the pulse lit at t goes dark,
+    or t itself if the ring is already dark."""
+    k, phase = divmod(t, BLINK_PERIOD)
+    return k * BLINK_PERIOD + BLINK_PERIOD / 2 if phase < BLINK_PERIOD / 2 else t
+
+
 # Sample animation function
 def rainbow_animation(num_leds, t):
     return [(int((i * 256 / num_leds) + t) % 256, 0, 0)
@@ -78,21 +97,28 @@ class AnimationController:
     def __init__(self, num_leds, pixels):
         self.num_leds = num_leds
         self.animations = [
-            no_animation, blue_chaser_animation, red_chaser_animation_fast
+            no_animation, blue_chaser_animation, red_chaser_animation_fast,
+            red_blink_animation
         ]
         self.current_animation = 0
+        self.started = time.time()
         self.running = True
         self.pixels = pixels
         self.thread = threading.Thread(target=self.run)
         self.thread.start()
 
     def set_animation(self, animation_index):
-        if 0 <= animation_index < len(self.animations):
+        if (0 <= animation_index < len(self.animations)
+                and animation_index != self.current_animation):
             self.current_animation = animation_index
+            self.started = time.time()  # each animation starts from phase 0
+
+    def elapsed(self):
+        return time.time() - self.started
 
     def run(self):
         while self.running:
-            t = time.time()
+            t = time.time() - self.started
             colors = self.animations[self.current_animation](self.num_leds, t)
             for i in range(self.num_leds):
                 self.pixels[i] = colors[i]

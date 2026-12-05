@@ -7,9 +7,12 @@
   const button = document.getElementById("submit-button");
 
   const BOT_NAME = "Blinko";
-  const USER_NAME = "Guest User 1";
-  let statusTimer = null;
+  const USER_NAME = "You";
   let announcedAccepted = false;
+  let announcedExpired = false;
+  const shown = new Set(); // message ids already on screen
+  let lastAt = 0;           // created_at of the newest message shown
+  const meterEl = document.querySelector(".msger-header-meter");
 
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -17,6 +20,11 @@
   const fmt = (d) => new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" }).format(d);
 
   function append(msg) {
+    if (msg.id) {
+      if (shown.has(msg.id)) return null;
+      shown.add(msg.id);
+    }
+    if (msg.created_at) lastAt = Math.max(lastAt, msg.created_at);
     const user = msg.role === "user";
     const el = document.createElement("div");
     el.className = `msg ${user ? "right" : "left"}-msg`;
@@ -30,16 +38,55 @@
         <div class="msg-text">${esc(msg.content)}</div>
       </div>`;
     chat.appendChild(el);
-    chat.scrollTop = chat.scrollHeight;
+    // Pop the new message into view instantly (retro-scroll.js keeps it there).
+    if (window.RetroScroll) window.RetroScroll.toBottom();
+    else chat.scrollTop = chat.scrollHeight;
     return el;
   }
 
+  // While Blinko replies, the field is read-only rather than disabled: a disabled
+  // field loses focus, which closes the phone keyboard (and power-cycles the CRT).
+  let busyNow = false;
   function setBusy(busy, placeholder) {
+    busyNow = busy;
     button.disabled = busy;
-    input.disabled = busy;
-    input.placeholder = placeholder || "Enter your message...";
-    if (!busy) input.focus();
+    input.readOnly = busy;
+    if (typeof placeCaret === "function") setTimeout(placeCaret);
+    input.placeholder = placeholder || "Speak, mortal...";
+    if (!busy && document.activeElement !== input && input.dataset.touched) input.focus();
   }
+
+  // Tapping Send must not move focus off the text field (that closes the keyboard).
+  button.addEventListener("pointerdown", (e) => e.preventDefault());
+  button.addEventListener("mousedown", (e) => e.preventDefault());
+  input.addEventListener("focus", () => { input.dataset.touched = "1"; });
+
+  // Text cursor drawn as a one-grid-pixel bar (a native caret is too thin to
+  // survive the pixelation filter).
+  const caret = document.createElement("span");
+  caret.className = "msger-caret";
+  caret.hidden = true;
+  form.appendChild(caret);
+  const measure = document.createElement("canvas").getContext("2d");
+  function placeCaret() {
+    if (document.activeElement !== input || input.readOnly) { caret.hidden = true; return; }
+    const cs = getComputedStyle(input);
+    measure.font = `${cs.fontSize} ${cs.fontFamily}`;
+    const pos = input.selectionStart == null ? input.value.length : input.selectionStart;
+    const g = (window.CRT_GRID && window.CRT_GRID.g) || 3;
+    const w = Math.round(measure.measureText(input.value.slice(0, pos)).width / g) * g;
+    const pad = parseFloat(cs.paddingLeft);
+    const x = Math.min(pad + w - input.scrollLeft, input.clientWidth - pad);
+    caret.style.left = `${input.offsetLeft + x}px`;
+    caret.style.top = `${input.offsetTop + 3 * g}px`;
+    caret.hidden = false;
+    caret.style.animation = "none";
+    void caret.offsetWidth; // restart the blink so it's solid while typing
+    caret.style.animation = "";
+  }
+  for (const ev of ["focus", "blur", "input", "keyup", "click", "select"]) input.addEventListener(ev, placeCaret);
+  document.addEventListener("selectionchange", placeCaret);
+  window.addEventListener("resize", placeCaret);
 
   async function api(method, path, body) {
     const r = await fetch(path, {
@@ -52,25 +99,65 @@
     return data;
   }
 
-  function watchStatus() {
-    if (statusTimer) return;
-    statusTimer = setInterval(async () => {
-      try {
-        const { applicant } = await api("GET", `/threads/${threadId}/status`);
-        if (applicant && applicant.status === "accepted" && !announcedAccepted) {
-          announcedAccepted = true;
-          clearInterval(statusTimer);
-          append({
-            role: "assistant",
-            content: `🩸 Your offering has been received, ${applicant.name}. The pact is sealed. Welcome to DigiCult®.`,
-          });
-        }
-      } catch (_) {}
-    }, 3000);
+  // Local-only Blinko line with an action button (not stored on the server).
+  function appendAction(text, label, onClick) {
+    const el = append({ role: "assistant", content: text });
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "msg-action";
+    btn.textContent = label;
+    btn.addEventListener("click", () => onClick(btn));
+    el.querySelector(".msg-bubble").appendChild(btn);
+    if (window.RetroScroll) window.RetroScroll.toBottom();
   }
+
+  function showMeter(m) {
+    if (!meterEl || !m) return;
+    const vortex = !!m.vortex_until;
+    meterEl.textContent = vortex ? `${m.size}/${m.size}` : `${m.count}/${m.size}`;
+    meterEl.classList.toggle("vortex", vortex);
+  }
+
+  // One poll loop: messages Blinko sends on his own (vetting requests, a
+  // clan member vouching), the kiosk accepting the offering, an expired
+  // summons, and the offering meter.
+  async function poll() {
+    if (document.hidden || busyNow) return;
+    try {
+      const { messages } = await api("GET", `/threads/${threadId}/messages?after=${lastAt}`);
+      for (const m of messages) if (m.role === "assistant") append(m);
+      const { applicant, meter } = await api("GET", `/threads/${threadId}/status`);
+      showMeter(meter);
+      if (!applicant) return;
+      if (applicant.status === "accepted" && !announcedAccepted) {
+        announcedAccepted = true;
+        append({
+          role: "assistant",
+          content: `Your offering has been received, ${applicant.name}. The pact is sealed. Welcome to FugCult®.`,
+        });
+      }
+      if (applicant.status === "expired" && !announcedExpired) {
+        announcedExpired = true;
+        appendAction("⌛ Your summons expired before you reached the kiosk. Stand before it and I shall call you again.",
+          "Summon me again", async (btn) => {
+            btn.disabled = true;
+            try {
+              const r = await api("POST", `/threads/${threadId}/resummon`, {});
+              if (r.success) {
+                announcedExpired = false;
+                append({ role: "assistant", content: `Your name glows upon the kiosk once more, ${applicant.name}. Hurry, and HOLD your thumb on the scanner!` });
+              } else btn.disabled = false;
+            } catch (_) { btn.disabled = false; }
+          });
+      }
+      if (applicant.status === "passed") announcedExpired = false;
+    } catch (_) {}
+  }
+  setInterval(poll, 4000);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (busyNow) return; // Enter still submits a read-only field
     const text = input.value.trim();
     if (!text) return;
     const pending = append({ role: "user", content: text });
@@ -79,7 +166,6 @@
     try {
       const resp = await api("POST", `/threads/${threadId}/messages`, { message: text });
       append(resp.reply);
-      if (resp.applicant) watchStatus();
     } catch (err) {
       pending.remove();
       input.value = text;
@@ -93,11 +179,9 @@
     try {
       const { messages } = await api("GET", `/threads/${threadId}/messages`);
       messages.forEach(append);
-      const { applicant } = await api("GET", `/threads/${threadId}/status`);
-      if (applicant) {
-        if (applicant.status === "accepted") announcedAccepted = true;
-        else watchStatus();
-      }
+      const { applicant, meter } = await api("GET", `/threads/${threadId}/status`);
+      showMeter(meter);
+      if (applicant && applicant.status === "accepted") announcedAccepted = true;
     } catch (err) {
       append({ role: "assistant", content: `(${err.message})` });
     }
