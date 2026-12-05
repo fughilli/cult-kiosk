@@ -44,13 +44,13 @@
     return el;
   }
 
-  // While Blinko replies, the field is read-only rather than disabled: a disabled
-  // field loses focus, which closes the phone keyboard (and power-cycles the CRT).
+  // While Blinko replies the field stays fully editable (the guest can type the
+  // next answer); only sending is blocked. Making a focused field disabled OR
+  // read-only makes phone keyboards close (and power-cycles the CRT).
   let busyNow = false;
   function setBusy(busy, placeholder) {
     busyNow = busy;
     button.disabled = busy;
-    input.readOnly = busy;
     if (typeof placeCaret === "function") setTimeout(placeCaret);
     input.placeholder = placeholder || "Speak, mortal...";
     if (!busy && document.activeElement !== input && input.dataset.touched) input.focus();
@@ -69,7 +69,7 @@
   form.appendChild(caret);
   const measure = document.createElement("canvas").getContext("2d");
   function placeCaret() {
-    if (document.activeElement !== input || input.readOnly) { caret.hidden = true; return; }
+    if (document.activeElement !== input) { caret.hidden = true; return; }
     const cs = getComputedStyle(input);
     measure.font = `${cs.fontSize} ${cs.fontFamily}`;
     const pos = input.selectionStart == null ? input.value.length : input.selectionStart;
@@ -157,7 +157,7 @@
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (busyNow) return; // Enter still submits a read-only field
+    if (busyNow) return; // one message at a time; keep what they typed
     const text = input.value.trim();
     if (!text) return;
     const pending = append({ role: "user", content: text });

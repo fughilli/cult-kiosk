@@ -6,13 +6,13 @@
     <title>FugCult® Enrollment System</title>
     <link rel="stylesheet" type="text/css" href="/static/css/style.css">
     <script>
-        // Screen grid pixel (--g, ~3 CSS px): a whole, odd number of device
-        // pixels, so the pixelate filter and the pixel font line up exactly.
+        // Screen grid pixel (--g, ~2 CSS px): a whole number of device pixels,
+        // so the pixelate filter and the pixel font line up exactly.
         (function () {
             var dpr = window.devicePixelRatio || 1;
             // Narrow phones get a finer grid, so the (grid-sized) font is smaller.
-            var target = Math.min(window.innerWidth, screen.width || 9999) < 400 ? 2.4 : 3;
-            var cell = 2 * Math.round((target * dpr - 1) / 2) + 1;
+            var target = Math.min(window.innerWidth, screen.width || 9999) < 400 ? 1.6 : 2;
+            var cell = Math.max(2, Math.round(target * dpr));
             window.CRT_GRID = { dpr: dpr, cell: cell, g: cell / dpr };
             // WebKit (every iOS browser, desktop Safari) renders the #crt-pixelate
             // filter chain as nothing at all: skip it there. The pixel font is
@@ -58,7 +58,7 @@
             </div>
         </div>
         <form class="msger-inputarea">
-            <input type="text" class="msger-input" id="submit-text" maxlength="500" autocomplete="off"
+            <input type="text" class="msger-input" id="submit-text" maxlength="500" autocomplete="off" enterkeyhint="send"
                 placeholder="Speak, mortal...">
             <button type="submit" class="msger-send-btn" id="submit-button">Send</button>
         </form>

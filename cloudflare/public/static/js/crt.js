@@ -385,18 +385,37 @@
     show();
   }
 
-  // Size the pixelate filter in exact device pixels: sample the centre device
-  // pixel of each cell, then dilate it over the cell (cell is odd).
+  // Size the pixelate filter in exact device pixels: keep one sample device
+  // pixel per cell (index r), then dilate it by r to cover cells 0..2r. An odd
+  // cell (2r + 1) is then full; an even one (2r + 2) is one device pixel short
+  // on the right and bottom, so merge in copies shifted by one device pixel.
   function setupPixelate() {
     const G = window.CRT_GRID;
     const f = document.getElementById("crt-pixelate");
     if (!G || !f) return;
-    const dev = 1 / G.dpr, half = ((G.cell - 1) / 2) * dev;
+    const NS = "http://www.w3.org/2000/svg";
+    const dev = 1 / G.dpr, r = Math.floor((G.cell - 1) / 2), at = r * dev;
     const [flood, comp, , , morph] = f.children;
-    for (const [k, v] of [["x", half], ["y", half], ["width", dev], ["height", dev]]) flood.setAttribute(k, v);
+    for (const [k, v] of [["x", at], ["y", at], ["width", dev], ["height", dev]]) flood.setAttribute(k, v);
     comp.setAttribute("width", G.g);
     comp.setAttribute("height", G.g);
-    morph.setAttribute("radius", half);
+    morph.setAttribute("radius", at);
+    if (G.cell % 2) return;
+    morph.setAttribute("result", "cells");
+    const add = (tag, attrs, kids) => {
+      const el = document.createElementNS(NS, tag);
+      for (const k in attrs) el.setAttribute(k, attrs[k]);
+      for (const n of kids || []) {
+        const m = document.createElementNS(NS, "feMergeNode");
+        m.setAttribute("in", n);
+        el.appendChild(m);
+      }
+      f.appendChild(el);
+    };
+    add("feOffset", { in: "cells", dx: dev, dy: 0, result: "cx" });
+    add("feMerge", { result: "row" }, ["cx", "cells"]);
+    add("feOffset", { in: "row", dx: 0, dy: dev, result: "cy" });
+    add("feMerge", {}, ["cy", "row"]);
   }
 
   function init() {
