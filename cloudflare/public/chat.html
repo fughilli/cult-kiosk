@@ -20,7 +20,12 @@
             var ua = navigator.userAgent;
             var webkit = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
                 (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua));
-            if (webkit) document.documentElement.classList.add("crt-nopixel");
+            // iOS also drops the #crt-warp filter (blank screen), so WebKit gets
+            // neither. ?pixel=1 / ?warp=1 force them on for testing.
+            var q = new URLSearchParams(location.search);
+            window.CRT_GRID.webkit = webkit;
+            if (webkit ? q.get("pixel") !== "1" : q.get("pixel") === "0")
+                document.documentElement.classList.add("crt-nopixel");
             document.documentElement.style.setProperty("--g", cell / dpr + "px");
         })();
     </script>

@@ -190,7 +190,9 @@
     const W = Math.round(box.width), H = Math.round(box.height);
     if (W < 2 || H < 2) return;
     document.documentElement.style.setProperty("--crt-corner", `${(CORNER * H) / 2}px`);
-    if (new URLSearchParams(location.search).get("warp") === "0") {
+    const wq = new URLSearchParams(location.search).get("warp");
+    const webkit = window.CRT_GRID && window.CRT_GRID.webkit;
+    if (wq === "0" || (webkit && wq !== "1")) {
       screenEl.style.filter = "";
       return;
     }
