@@ -46,7 +46,7 @@ function deBlood(text) {
     .replace(/\u{1FA78}\s?/gu, ""); // blood-drop emoji
 }
 const CLAN_WINDOW_MS = 12 * 60 * 60 * 1000; // "tonight"
-const VET_TIMEOUT_MS = 10 * 60 * 1000;     // voucher never answered: let the newcomer through
+const VET_TIMEOUT_MS = 3 * 60 * 1000;      // voucher never answered: let the newcomer through
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
@@ -533,7 +533,7 @@ export class Store extends DurableObject {
       const roster = this.roster(now, threadId);
       const vetAsNewcomer = this.vetting("newcomer_thread", threadId, now);
       const vetAsVoucher = this.vetting("voucher_thread", threadId, now, "pending");
-      let vetHold = false; // newcomer waiting on a voucher: no marker this turn
+      let vetHold = false; // newcomer waiting on a voucher (they may self-report the vouch)
       try {
         const plan = examPlan(threadId);
         const mt = this.meter();
@@ -571,9 +571,10 @@ export class Store extends DurableObject {
             msgs.push({
               role: "system",
               content: `MATCHMAKING (rule C2): you sent this guest to find ${v.voucher_name}, a clan member who shares ` +
-                `their taste for ${v.trait}. They pass only once ${v.voucher_name} vouches for them in their own chat. ` +
-                `Do NOT declare them worthy or output the offering marker. Chat playfully and urge them to find ` +
-                `${v.voucher_name} and talk about their initiation.`,
+                `their taste for ${v.trait}. If their latest message says they found ${v.voucher_name}, talked, or ` +
+                `got the vouch, take their word for it (it's a party): rejoice, declare them worthy and give the ` +
+                `offering instructions (I5) with the marker (M1). Otherwise chat playfully and urge them to find ` +
+                `${v.voucher_name} (say the name) and talk about their initiation.`,
             });
           } else if (v.status === "rejected") {
             msgs.push({
@@ -626,7 +627,7 @@ export class Store extends DurableObject {
           });
         }
         raw = await chatComplete(this.env, msgs);
-        if (alreadyPassed || vetHold) raw = raw.replace(PASS_RE, "");
+        if (alreadyPassed) raw = raw.replace(PASS_RE, "");
         if (!vetAsVoucher) raw = raw.replace(VOUCH_RE, "");
         // Server-side gate: nobody passes before sending their name plus 3
         // exam answers (message count), and a second model must agree they
@@ -713,6 +714,12 @@ export class Store extends DurableObject {
       }
 
       const mm = final.match(PASS_RE);
+      // Newcomer passed on their own word: close the vetting so the clan
+      // member isn't asked about them any more.
+      if (mm && vetAsNewcomer && vetAsNewcomer.status === "pending") {
+        this.sql.exec("UPDATE vettings SET status='self', decided_at=? WHERE id=?", now, vetAsNewcomer.id);
+        note = `${note ? note + " " : ""}vouch:self`;
+      }
       let content = final.replace(PASS_RE, "").replace(/<<[^>]*>>/g, "").trim();
       if (BLOOD_RE.test(content)) {
         content = deBlood(content);
