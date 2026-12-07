@@ -1,0 +1,716 @@
+:root {
+  --body-bg: rgba(0, 0, 0, 0.5);
+  --msger-bg: rgba(0, 0, 0, 0.5);
+  --border: 2px solid #ddd;
+  --left-msg-bg: rgb(252, 250, 212);
+  --right-msg-bg: rgb(85, 151, 207);
+}
+
+html {
+  box-sizing: border-box;
+}
+
+*,
+*:before,
+*:after {
+  margin: 0;
+  padding: 0;
+  box-sizing: inherit;
+}
+
+@font-face {
+  font-family: "PX Sans Nouveaux";
+  src: url("../fonts/px_sans_nouveaux.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  height: 100dvh; /* mobile browser chrome */
+  background: #000; /* the gradient lives in #crt-screen so it gets warped */
+  font-family: "PX Sans Nouveaux", sans-serif;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- CRT */
+
+/* The whole UI, warped onto the tube by crt.js. Fills the viewport. */
+:root {
+  --g: 3px;              /* screen grid pixel; chat.html adjusts it per device */
+  --crt-power-ms: 600ms; /* whole power-on sequence */
+  --crt-off-ms: 350ms;   /* power-off (keyboard opening/closing, rotation) */
+}
+
+/* Fixed layers track the visual viewport (crt.js sets --vv-*), so on iOS,
+   where the keyboard doesn't resize the layout, the tube still re-fits. */
+#crt-screen,
+#crt-mask,
+#crt-glow {
+  top: var(--vv-top, 0px) !important;
+  bottom: auto !important;
+  height: var(--vv-h, 100%) !important;
+}
+
+#crt-screen {
+  position: fixed;
+  inset: 0;
+  background: #000; /* tube off */
+  overflow: hidden;
+  --crt-inset: 8px;
+}
+
+/* The picture. Kiosk-style blue-to-black gradient, inside the warp so it curves too. */
+#crt-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(#0000ff, #000 85%);
+  transform-origin: 50% 50%;
+}
+.crt-on #crt-content { animation: crt-power-picture var(--crt-power-ms) linear both; }
+.crt-off #crt-content { animation: crt-off-picture var(--crt-off-ms) linear both; }
+
+/* Overexposure wash over the picture while it powers on. */
+#crt-content::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  pointer-events: none;
+  opacity: 0;
+}
+.crt-on #crt-content::after { animation: crt-power-wash var(--crt-power-ms) linear both; }
+.crt-off #crt-content::after { animation: crt-off-wash var(--crt-off-ms) linear both; }
+
+/* The bright spot the beam starts from. */
+#crt-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 40%, rgba(255, 255, 255, 0.5) 60%, transparent 72%);
+  box-shadow: 0 0 14px 5px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  opacity: 0;
+}
+.crt-on #crt-dot { animation: crt-power-dot var(--crt-power-ms) linear both; }
+.crt-off #crt-dot { animation: crt-off-dot var(--crt-off-ms) linear both; }
+
+/* Power-off, as fractions of --crt-off-ms: the picture blows out and collapses
+   to a line (0-45%), the line shrinks to a dot (45-75%), the dot fades (75-100%). */
+@keyframes crt-off-picture {
+  0%        { transform: scale(1, 1);         filter: none; }
+  45%       { transform: scale(1, 0.004);     filter: saturate(0) brightness(3); }
+  75%, 100% { transform: scale(0.012, 0.004); filter: saturate(0) brightness(3); opacity: 1; }
+}
+@keyframes crt-off-wash {
+  0%        { opacity: 0; }
+  45%, 100% { opacity: 1; }
+}
+@keyframes crt-off-dot {
+  0%, 72% { transform: scale(1);   opacity: 0; }
+  76%     { transform: scale(1.2); opacity: 1; }
+  100%    { transform: scale(0.2); opacity: 0; }
+}
+@keyframes crt-off-glow {
+  0%       { opacity: 1; }
+  30%, 100% { opacity: 0; }
+}
+
+/* Power-on, as fractions of --crt-power-ms:
+   0-25%  white dot at centre        25-45%  dot stretches to a horizontal line
+   45-85% line opens into the full picture, colour fading in from blown-out white */
+@keyframes crt-power-picture {
+  0%   { transform: scale(0.012, 0.004); filter: saturate(0) brightness(3); }
+  25%  { transform: scale(0.012, 0.004); filter: saturate(0) brightness(3); }
+  45%  { transform: scale(1, 0.004);     filter: saturate(0) brightness(3); }
+  85%  { transform: scale(1, 1);         filter: saturate(0.4) brightness(1.5); }
+  100% { transform: scale(1, 1);         filter: none; }
+}
+@keyframes crt-power-wash {
+  0%, 45% { opacity: 1; }
+  85%     { opacity: 0.25; }
+  100%    { opacity: 0; }
+}
+@keyframes crt-power-dot {
+  0%   { transform: scale(0.3); opacity: 1; }
+  15%  { transform: scale(1.2); opacity: 1; }
+  30%  { transform: scale(1);   opacity: 1; }
+  45%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+#crt-mask,
+#crt-glow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none; /* never block taps or typing */
+}
+/* Glare goes UNDER the mask, so the bezel stays true black (OLED-off). */
+#crt-glow { z-index: 1000; }
+#crt-mask { z-index: 1001; }
+
+/* WebGL multiplier: white = untouched, dark = shaded (see crt.js). */
+#crt-mask {
+  mix-blend-mode: multiply;
+}
+
+/* Rolling refresh band + glass glare, added light. */
+#crt-glow {
+  mix-blend-mode: screen;
+  background:
+    linear-gradient(to bottom, transparent 0%, rgba(140, 170, 255, 0.07) 48%, rgba(140, 170, 255, 0.10) 50%, transparent 56%) 0 -100vh / 100% 60vh no-repeat,
+    radial-gradient(ellipse at 28% 18%, rgba(255, 255, 255, 0.09), transparent 45%);
+  animation: crt-roll 7s linear infinite;
+}
+.crt-on #crt-glow { animation: crt-roll 7s linear infinite, crt-glow-on var(--crt-power-ms) linear both; }
+.crt-off #crt-glow { animation: crt-roll 7s linear infinite, crt-off-glow var(--crt-off-ms) linear both; }
+
+@keyframes crt-roll {
+  from { background-position: 0 -60vh, 0 0; }
+  to   { background-position: 0 160vh, 0 0; }
+}
+
+/* No WebGL: CSS-only scanlines + vignette instead of the shader. */
+.crt-fallback #crt-mask {
+  display: none;
+}
+.crt-fallback #crt-glow {
+  mix-blend-mode: normal;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 6px #000;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #crt-content, #crt-content::after, #crt-glow { animation: none !important; }
+  #crt-content::after, #crt-dot { display: none; }
+}
+
+/* ------------------------------------------------------------ chat UI
+   Everything sits on a screen grid of --g (one grid pixel = one scanline):
+   every size and offset is a multiple of --g, and the pixel font is set at
+   8g, where each of its pixels (125/1000 em) is exactly one grid pixel.
+   Line-height 9g puts baselines on the grid ((9 - 15) / 2 + 12 = 9 g).
+   --g is ~2 CSS px, chosen in chat.html so that one grid pixel is a whole
+   number of device pixels. Otherwise cells alternate 7/8 device px on a
+   2.625x phone and the font's pixels smear. */
+.msger {
+  --w: round(down, min(870px, 100% - calc(var(--g) * 6)), var(--g));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--w);
+  height: round(down, 100% - calc(var(--g) * 6), var(--g));
+  margin: calc(var(--g) * 3) 0 0 round(down, (100% - var(--w)) / 2, var(--g));
+  border: var(--g) solid #ddd;
+  background: var(--msger-bg);
+  font-size: calc(var(--g) * 8);
+  line-height: calc(var(--g) * 9);
+  font-synthesis: none;
+  overflow: hidden;
+  filter: url(#crt-pixelate);
+}
+.crt-nopixel .msger { filter: none; }
+#crt-content { display: block; }
+
+.msger-header {
+  display: flex;
+  justify-content: space-between;
+  padding: calc(var(--g) * 3) calc(var(--g) * 4);
+  border-bottom: var(--g) solid #ddd;
+  background: #eee;
+  color: #666;
+}
+
+.msger-header-meter { color: #a00000; }
+.msger-header-meter.vortex { animation: caret-blink 0.5s steps(1) infinite; }
+.msg-action {
+  display: block;
+  margin-top: calc(var(--g) * 3);
+  height: calc(var(--g) * 13);
+  padding: calc(var(--g) * 2) calc(var(--g) * 4);
+  border: 0;
+  border-radius: 0;
+  background: #d4d0c8;
+  color: #000;
+  font: inherit;
+  box-shadow: inset calc(var(--g) * -1) calc(var(--g) * -1) #404040, inset var(--g) var(--g) #fff;
+}
+.msg-action:active { box-shadow: inset var(--g) var(--g) #404040, inset calc(var(--g) * -1) calc(var(--g) * -1) #fff; }
+.msg-action:disabled { color: #808080; }
+
+.msger-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.msger-chat {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--g) * 3);
+  overflow-y: scroll;
+  scrollbar-width: none;          /* the Win2k one replaces it */
+  overscroll-behavior: none;      /* no Android stretch / iOS bounce */
+  overflow-anchor: none;
+  scroll-behavior: auto;
+  touch-action: none;             /* retro-scroll.js does line-by-line drag */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.msger-chat::-webkit-scrollbar { display: none; }
+
+.msg {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: calc(var(--g) * 3);
+}
+.msg:last-of-type { margin: 0; }
+.msg-img {
+  flex-shrink: 0;
+  width: calc(var(--g) * 16);
+  height: calc(var(--g) * 16);
+  margin-right: calc(var(--g) * 3);
+  background: #ddd no-repeat center / cover;
+  border-radius: 50%;
+}
+.msg-img-bot { background-image: url("../images/bot_avatar.png"); }
+.msg-img-user { background-image: url("../images/user_avatar.png"); }
+.msg-bubble {
+  max-width: round(down, 80%, var(--g));
+  padding: calc(var(--g) * 3) calc(var(--g) * 4);
+  border-radius: calc(var(--g) * 4);
+  background: var(--left-msg-bg);
+}
+.msg-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--g);
+}
+.msg-info-name { margin-right: calc(var(--g) * 4); }
+.msg-info-time { opacity: 0.7; }
+.left-msg .msg-bubble { border-bottom-left-radius: 0; }
+.right-msg { flex-direction: row-reverse; }
+.right-msg .msg-bubble {
+  background: var(--right-msg-bg);
+  color: #fff;
+  border-bottom-right-radius: 0;
+}
+.right-msg .msg-img { margin: 0 0 0 calc(var(--g) * 3); }
+.msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Win2k 3D bevels, one grid pixel per edge. */
+.msger-inputarea {
+  position: relative;
+  display: flex;
+  padding: calc(var(--g) * 3);
+  border-top: var(--g) solid #ddd;
+  background: #d4d0c8;
+}
+/* The bevel and padding are on the wrapper, so scrolled text never shows
+   in a padding strip: the field itself is exactly two lines. */
+.msger-input-wrap {
+  flex: 1;
+  min-width: 0;
+  padding: calc(var(--g) * 2) calc(var(--g) * 3) 0;
+  background: #fff;
+  box-shadow: inset var(--g) var(--g) #808080, inset calc(var(--g) * -1) calc(var(--g) * -1) #fff, inset calc(var(--g) * 2) calc(var(--g) * 2) #404040;
+}
+.msger-input {
+  width: 100%;
+  height: calc(var(--g) * 20);    /* two lines (+ room for descenders); wraps, then scrolls */
+  resize: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  line-height: calc(var(--g) * 9);
+  display: block;
+  padding: 0 0 calc(var(--g) * 2);
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: #000;
+  caret-color: transparent;       /* drawn as a grid-pixel bar instead */
+}
+.msger-input::placeholder { color: #808080; }
+.msger-input::-webkit-scrollbar { display: none; }
+.msger-input-mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: auto;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: visible;
+}
+.msger-caret {
+  position: absolute;
+  width: var(--g);
+  height: calc(var(--g) * 8);
+  background: #000;
+  pointer-events: none;
+  animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink { 50% { opacity: 0; } }
+.msger-send-btn {
+  align-self: flex-end;
+  margin-left: calc(var(--g) * 3);
+  height: calc(var(--g) * 13);
+  padding: calc(var(--g) * 2) calc(var(--g) * 4);
+  border: 0;
+  border-radius: 0;
+  background: #d4d0c8;
+  color: #000;
+  font: inherit;
+  box-shadow: inset calc(var(--g) * -1) calc(var(--g) * -1) #404040, inset var(--g) var(--g) #fff;
+  cursor: pointer;
+}
+.msger-send-btn:active:not(:disabled) {
+  box-shadow: inset var(--g) var(--g) #404040, inset calc(var(--g) * -1) calc(var(--g) * -1) #fff;
+  padding: calc(var(--g) * 3) calc(var(--g) * 3) var(--g) calc(var(--g) * 5);      /* label shifts one grid pixel when pressed */
+}
+#submit-button:disabled { color: #808080; text-shadow: var(--g) var(--g) #fff; }
+
+/* Win2k scrollbar */
+.w2k-sb {
+  flex: 0 0 calc(var(--g) * 7);
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.w2k-sb-btn {
+  position: relative;
+  height: calc(var(--g) * 7);
+  background: #d4d0c8;
+  box-shadow: inset calc(var(--g) * -1) calc(var(--g) * -1) #404040, inset var(--g) var(--g) #fff;
+}
+.w2k-sb-btn.pressed { box-shadow: inset var(--g) var(--g) #808080, inset calc(var(--g) * -1) calc(var(--g) * -1) #808080; }
+.w2k-sb-btn i {
+  position: absolute;
+  left: calc(var(--g) * 2);
+  top: calc(var(--g) * 2);
+  width: calc(var(--g) * 3);
+  height: calc(var(--g) * 2);
+  background: #000;
+  clip-path: polygon(var(--g) 0, calc(var(--g) * 2) 0, calc(var(--g) * 2) var(--g), calc(var(--g) * 3) var(--g), calc(var(--g) * 3) calc(var(--g) * 2), 0 calc(var(--g) * 2), 0 var(--g), var(--g) var(--g));
+}
+.w2k-sb-down i {
+  top: calc(var(--g) * 3);
+  clip-path: polygon(0 0, calc(var(--g) * 3) 0, calc(var(--g) * 3) var(--g), calc(var(--g) * 2) var(--g), calc(var(--g) * 2) calc(var(--g) * 2), var(--g) calc(var(--g) * 2), var(--g) var(--g), 0 var(--g));
+}
+.w2k-sb-btn.pressed i { transform: translate(var(--g), var(--g)); }
+.w2k-sb-btn.disabled i { background: #808080; }
+.w2k-sb-track {
+  position: relative;
+  flex: 1;
+  background: repeating-conic-gradient(#d4d0c8 0 25%, #fff 0 50%) 0 0 / calc(var(--g) * 2) calc(var(--g) * 2);
+}
+.w2k-sb-track.paging { background: repeating-conic-gradient(#404040 0 25%, #808080 0 50%) 0 0 / calc(var(--g) * 2) calc(var(--g) * 2); }
+.w2k-sb-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: none;
+  background: #d4d0c8;
+  box-shadow: inset calc(var(--g) * -1) calc(var(--g) * -1) #404040, inset var(--g) var(--g) #fff;
+}
+/* Glare only appears once the picture is lit. */
+@keyframes crt-glow-on {
+  0%, 60% { opacity: 0; }
+  100%    { opacity: 1; }
+}
+
+/* ------------------------------------------------------------ FugCult 2000 desktop
+   (desktop.js) Taskbar under the chat input, where Android's "swipe to exit
+   fullscreen" toast appears. It stays up with the keyboard too, so the toast
+   never covers the text box. All on the grid. */
+.msger {
+  --tb-h: calc(var(--g) * 24);
+  --bev-out: inset calc(var(--g) * -1) calc(var(--g) * -1) #404040, inset var(--g) var(--g) #fff,
+    inset calc(var(--g) * -2) calc(var(--g) * -2) #808080;
+  --bev-in: inset var(--g) var(--g) #404040, inset calc(var(--g) * -1) calc(var(--g) * -1) #fff,
+    inset calc(var(--g) * 2) calc(var(--g) * 2) #808080;
+}
+.spr { display: block; flex-shrink: 0; }
+
+.w2k-taskbar {
+  flex: 0 0 var(--tb-h);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--g) * 2);
+  padding: calc(var(--g) * 3) calc(var(--g) * 2);
+  background: #d4d0c8;
+  box-shadow: inset 0 var(--g) #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.w2k-taskbar button, .w2k-btn, .w2k-menu-item, .ex-item, .w2k-tbtn, .sw-face, .sw-mode {
+  font: inherit;
+  color: #000;
+  border: 0;
+  border-radius: 0;
+  background: #d4d0c8;
+  -webkit-tap-highlight-color: transparent;
+}
+.tb-start, .tb-task {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--g) * 2);
+  padding: 0 calc(var(--g) * 3);
+  box-shadow: var(--bev-out);
+}
+.tb-start.down, .tb-task.active { box-shadow: var(--bev-in); }
+.tb-task.active { background: repeating-conic-gradient(#d4d0c8 0 25%, #fff 0 50%) 0 0 / calc(var(--g) * 2) calc(var(--g) * 2); }
+.tb-tasks { flex: 1; min-width: 0; height: 100%; display: flex; gap: calc(var(--g) * 2); overflow: hidden; }
+.tb-task { flex: 0 1 calc(var(--g) * 60); min-width: calc(var(--g) * 14); overflow: hidden; }
+.tb-task span { overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.tb-tray {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--g) * 3);
+  padding: 0 calc(var(--g) * 3);
+  box-shadow: var(--bev-in);
+  white-space: nowrap;
+}
+.tb-eye { animation: tb-eye 4s steps(1) infinite; }
+@keyframes tb-eye { 0%, 92% { opacity: 1; } 93%, 96% { opacity: 0.2; } }
+
+.w2k-desk {
+  position: absolute;
+  inset: 0 0 var(--tb-h) 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.w2k-desk > * { pointer-events: auto; }
+
+.w2k-menu {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  background: #d4d0c8;
+  box-shadow: var(--bev-out);
+  padding: calc(var(--g) * 2);
+}
+.w2k-menu[hidden] { display: none; }
+.w2k-menu-banner {
+  width: calc(var(--g) * 12);
+  background: linear-gradient(#a00000, #2a0000);
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--g) * 2);
+}
+.w2k-menu-banner span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.w2k-menu-banner b { font-weight: normal; color: #ffb0b0; margin-top: calc(var(--g) * 2); }
+.w2k-menu-items { display: flex; flex-direction: column; min-width: calc(var(--g) * 70); }
+.w2k-menu-items hr { border: 0; height: calc(var(--g) * 2); margin: var(--g) calc(var(--g) * 2); box-shadow: inset 0 var(--g) #808080, inset 0 calc(var(--g) * -1) #fff; }
+.w2k-menu-item {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--g) * 4);
+  height: calc(var(--g) * 16);
+  padding: 0 calc(var(--g) * 6) 0 calc(var(--g) * 3);
+  text-align: left;
+  background: transparent;
+}
+.w2k-menu-item:active, .w2k-menu-item:hover { background: #0a246a; color: #fff; }
+
+.w2k-win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 100%;
+  padding: calc(var(--g) * 2);
+  background: #d4d0c8;
+  box-shadow: var(--bev-out);
+}
+.w2k-win[hidden] { display: none; }
+.w2k-big { width: round(down, 100% - calc(var(--g) * 6), var(--g)); height: round(down, 100% - calc(var(--g) * 6), var(--g)); max-width: calc(var(--g) * 240); }
+.w2k-title {
+  flex: 0 0 calc(var(--g) * 12);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--g) * 2);
+  padding: 0 var(--g) 0 calc(var(--g) * 2);
+  background: linear-gradient(90deg, #0a246a, #a6caf0);
+  color: #fff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.w2k-win.inactive .w2k-title { background: linear-gradient(90deg, #808080, #c0c0c0); color: #d4d0c8; }
+.w2k-title-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+.w2k-tbtn {
+  width: calc(var(--g) * 10);
+  height: calc(var(--g) * 9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--bev-out);
+}
+.w2k-tbtn:active { box-shadow: var(--bev-in); }
+.w2k-body { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: calc(var(--g) * 2); color: #000; }
+.w2k-btn {
+  height: calc(var(--g) * 13);
+  padding: 0 calc(var(--g) * 4);
+  box-shadow: var(--bev-out);
+}
+.w2k-btn:active:not(:disabled) { box-shadow: var(--bev-in); }
+.w2k-btn:disabled { color: #808080; text-shadow: var(--g) var(--g) #fff; }
+.w2k-msgbox { padding: calc(var(--g) * 4); display: flex; flex-direction: column; align-items: center; gap: calc(var(--g) * 4); max-width: calc(var(--g) * 150); }
+.w2k-msgbox-row { display: flex; gap: calc(var(--g) * 5); align-items: flex-start; }
+.w2k-msgbox p { margin: 0; }
+.w2k-msgbox .w2k-btn { min-width: calc(var(--g) * 36); }
+.w2k-text {
+  flex: 1;
+  margin: 0;
+  padding: calc(var(--g) * 3);
+  overflow: auto;
+  background: #fff;
+  box-shadow: var(--bev-in);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.w2k-imgview { padding: calc(var(--g) * 4); display: flex; flex-direction: column; align-items: center; gap: calc(var(--g) * 4); max-width: calc(var(--g) * 140); }
+.w2k-imgview p { margin: 0; text-align: center; }
+.w2k-shutdown {
+  position: absolute;
+  inset: 0;
+  z-index: 99999;
+  background: #000;
+  color: #ff8c00;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: calc(var(--g) * 8);
+}
+.w2k-shutdown p { margin: 0 0 calc(var(--g) * 4); }
+.w2k-shutdown .small { color: #804600; }
+
+/* Exploder */
+.ex { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--g) * 2); }
+.ex-bar { display: flex; gap: calc(var(--g) * 2); align-items: center; }
+.ex-addr { flex: 1; min-width: 0; height: calc(var(--g) * 13); padding: calc(var(--g) * 2) calc(var(--g) * 3); background: #fff; box-shadow: var(--bev-in); overflow: hidden; white-space: nowrap; }
+.ex-list { flex: 1; min-height: 0; overflow: auto; background: #fff; box-shadow: var(--bev-in); padding: calc(var(--g) * 2); display: flex; flex-direction: column; }
+.ex-item { display: flex; align-items: center; gap: calc(var(--g) * 3); height: calc(var(--g) * 15); padding: 0 calc(var(--g) * 2); background: transparent; text-align: left; flex-shrink: 0; }
+.ex-item:active { background: #0a246a; color: #fff; }
+
+/* Soul Sweeper */
+.sw { padding: calc(var(--g) * 2); display: flex; flex-direction: column; gap: calc(var(--g) * 3); }
+.sw-top { display: flex; align-items: center; gap: calc(var(--g) * 3); padding: calc(var(--g) * 2); box-shadow: var(--bev-in); }
+.sw-lcd { background: #000; color: #ff2020; padding: 0 calc(var(--g) * 2); line-height: calc(var(--g) * 11); }
+.sw-time { margin-left: auto; }
+.sw-face, .sw-mode { width: calc(var(--g) * 17); height: calc(var(--g) * 17); display: flex; align-items: center; justify-content: center; box-shadow: var(--bev-out); }
+.sw-face { margin-left: auto; }
+.sw-face:active, .sw-mode.down { box-shadow: var(--bev-in); }
+.sw-grid { display: grid; box-shadow: var(--bev-in); padding: calc(var(--g) * 2); touch-action: none; user-select: none; -webkit-user-select: none; justify-content: center; }
+.sw-cell {
+  width: calc(var(--g) * 12);
+  height: calc(var(--g) * 12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d4d0c8;
+  box-shadow: var(--bev-out);
+  line-height: 1;
+}
+.sw-cell.open { box-shadow: inset var(--g) var(--g) #808080; background: #b4b4b4; }
+.sw-cell.boom { background: #ff2020; }
+.sw-cell.wrong { background: #ffb0b0; }
+.sw-cell[data-n="1"] { color: #0000c0; }
+.sw-cell[data-n="2"] { color: #007000; }
+.sw-cell[data-n="3"] { color: #c00000; }
+.sw-cell[data-n="4"] { color: #000080; }
+.sw-cell[data-n="5"] { color: #800000; }
+.sw-cell[data-n="6"] { color: #008080; }
+.sw-cell[data-n="7"] { color: #000; }
+.sw-cell[data-n="8"] { color: #808080; }
+.sw-status { max-width: calc(var(--g) * 116); min-height: calc(var(--g) * 18); }
+
+/* Scribe 2000 */
+.sc { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--g) * 2); }
+.sc-menu { display: flex; gap: calc(var(--g) * 6); padding: 0 calc(var(--g) * 2); }
+.sc-tools { display: flex; gap: calc(var(--g) * 2); }
+.sc-page { flex: 1; min-height: 0; display: flex; padding: calc(var(--g) * 4); background: #808080; box-shadow: var(--bev-in); }
+.sc-page textarea {
+  flex: 1;
+  resize: none;
+  border: 0;
+  outline: none;
+  border-radius: 0;
+  padding: calc(var(--g) * 4);
+  background: #fff;
+  color: #000;
+  font: inherit;
+}
+
+/* Staplesworth */
+.st {
+  position: absolute;
+  right: calc(var(--g) * 4);
+  bottom: calc(var(--g) * 2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--g) * 3);
+  max-width: calc(100% - var(--g) * 8);
+  transform: translateY(150%);
+}
+.st.shown { animation: st-pop 0.5s steps(5) forwards; }
+.st.leaving { animation: st-leave 0.5s steps(5) forwards; }
+@keyframes st-pop { from { transform: translateY(150%); } to { transform: none; } }
+@keyframes st-leave { from { transform: none; } to { transform: translateY(150%); } }
+.st-bubble {
+  position: relative;
+  max-width: calc(var(--g) * 120);
+  padding: calc(var(--g) * 4);
+  background: #ffffe1;
+  color: #000;
+  box-shadow: 0 0 0 var(--g) #000;
+  border-radius: calc(var(--g) * 4);
+}
+.st-bubble::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--g) * 20);
+  bottom: calc(var(--g) * -6);
+  width: calc(var(--g) * 6);
+  height: calc(var(--g) * 6);
+  background: #000;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.st-bubble p { margin: 0 0 calc(var(--g) * 3); }
+.st-btns { display: flex; gap: calc(var(--g) * 3); justify-content: flex-end; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) {
+  .st.shown { animation: none; transform: none; }
+}

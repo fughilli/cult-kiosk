@@ -1,0 +1,42 @@
+name = "blood-cult"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# Workers AI model for the cult leader. Set the OPENROUTER_API_KEY secret
+# (and optionally OPENROUTER_MODEL var) to use OpenRouter instead.
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# Offering meter: offerings to fill it; then the blood vortex runs this long.
+METER_SIZE = "13"
+VORTEX_SECONDS = "180"
+# Splanc cloud relay (MCP). Needs the SPLANC_TOKEN secret (pair with the bridge)
+# and VORTEX_EFFECT = the "Blood vortex" effect's library id.
+SPLANC_RELAY_URL = "https://splanc.pages.dev"
+VORTEX_EFFECT = ""
+# Cult leader when the ANTHROPIC_API_KEY secret is set (preferred over Workers AI).
+CLAUDE_MODEL = "claude-haiku-5-5"
+# Gate verifier + eval grader (/admin/judge). claude-* models need ANTHROPIC_API_KEY.
+JUDGE_MODEL = "claude-haiku-5-5"
+# Server-side gate: user messages required before the offering can trigger.
+MIN_USER_TURNS = "4"
+
+[ai]
+binding = "AI"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]
+
+[observability]
+enabled = true

@@ -75,8 +75,18 @@ class MultiSensor:
             logging.debug("Active timer canceled.")
             self.active_timer = None
 
+    def _refresh(self):
+        """Re-read the pins. Edge callbacks are debounced (bouncetime), so a
+        quick release can be missed and pin_states would stay 'pressed'."""
+        for pin in self.gpio_pins:
+            self.pin_states[pin] = GPIO.input(pin)
+        if not all(self.pin_states.values()):
+            self.start_time = None
+            self._cancel_timer()
+
     def _fire(self):
         with self.lock:
+            self._refresh()
             if all(self.pin_states.values()):
                 logging.debug(
                     "Timer expired and all pins are still asserted. Firing handlers."
@@ -93,8 +103,15 @@ class MultiSensor:
         logging.debug("Handler registered.")
         self.handlers.append(handler)
 
+    def touching(self):
+        """True while every sensor pin is asserted (a thumb is on the scanner)."""
+        with self.lock:
+            self._refresh()
+            return all(self.pin_states.values())
+
     def progress(self):
         with self.lock:
+            self._refresh()
             if self.start_time is None or not all(self.pin_states.values()):
                 return 0.0
             elapsed_time = time.time() - self.start_time

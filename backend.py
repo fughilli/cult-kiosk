@@ -1,3 +1,4 @@
+import os
 import requests
 import threading
 import json
@@ -15,6 +16,17 @@ class Backend:
         self.period = 10  # Rate limit period in seconds
         self.applicant = None
         self.lock = threading.Lock()
+        # Offering meter, refreshed in the background (see get_meter).
+        self.meter = {"count": 0, "size": 13, "vortex_until": None}
+        self.meter_period = 15
+        self.meter_last = 0
+        scheme = "https" if port == 443 else "http"
+        self.base_url = f"{scheme}://{address}:{port}"
+        # Shared secret for the Cloudflare backend's kiosk endpoints.
+        self.headers = {}
+        token = os.environ.get("KIOSK_TOKEN")
+        if token:
+            self.headers["X-Kiosk-Token"] = token
 
     def get_applicant(self) -> Optional[applicant.Applicant]:
         with self.lock:
@@ -35,7 +47,7 @@ class Backend:
     def _fetch_applicant(self):
         try:
             response = requests.get(
-                f"http://{self.address}:{self.port}/passed")
+                f"{self.base_url}/passed", headers=self.headers, timeout=10)
             response.raise_for_status()
 
             applicants = response.json()
@@ -52,13 +64,52 @@ class Backend:
     def approve_applicant(self, applicant: applicant.Applicant):
         try:
             response = requests.get(
-                f"http://{self.address}:{self.port}/accept",
-                params={'uuid': applicant.uuid})
+                f"{self.base_url}/accept",
+                params={'uuid': applicant.uuid},
+                headers=self.headers, timeout=10)
             response.raise_for_status()
             return response.json()  # This will contain the success status
         except Exception as e:
             print(f"Error accepting applicant: {e}")
             return {'success': False}
+
+    def expire_applicant(self, applicant: applicant.Applicant):
+        """Nobody held the scanner before the countdown ran out."""
+        try:
+            response = requests.get(
+                f"{self.base_url}/expire",
+                params={'uuid': applicant.uuid},
+                headers=self.headers, timeout=10)
+            response.raise_for_status()
+            return response.json()
+        except Exception as e:
+            print(f"Error expiring applicant: {e}")
+            return {'success': False}
+
+    def get_meter(self) -> dict:
+        """Latest offering meter; refreshes in the background every 15s."""
+        with self.lock:
+            stale = time.time() - self.meter_last >= self.meter_period
+            if stale:
+                self.meter_last = time.time()
+            meter = dict(self.meter)
+        if stale:
+            threading.Thread(target=self._fetch_meter, daemon=True).start()
+        return meter
+
+    def refresh_meter_soon(self):
+        with self.lock:
+            self.meter_last = 0
+
+    def _fetch_meter(self):
+        try:
+            response = requests.get(
+                f"{self.base_url}/meter", headers=self.headers, timeout=10)
+            response.raise_for_status()
+            with self.lock:
+                self.meter = response.json()
+        except Exception as e:
+            print(f"Error fetching meter: {e}")
 
     def get_latest_applicant(self) -> Optional[applicant.Applicant]:
         with self.lock:

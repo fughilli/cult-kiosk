@@ -5,6 +5,8 @@ import enum
 import qrcode
 from qrcode.image import pil as qrcode_pil
 import dataclasses
+import math
+import random
 import time
 import threading
 from io import BytesIO
@@ -21,7 +23,7 @@ import multi_sensor
 import progress_bar
 
 FONT_NAME = wheel_resources.Rlocation("cult-kiosk/PixelOperator8.ttf")
-TITLE_TEXT = "DigiCult® Enrollment System"
+TITLE_TEXT = "FugCult® Enrollment System"
 VERSION_TEXT = "daemonic-v.66.6+g93a81b9"
 QR_PAYLOAD = "fugmba:5010"
 
@@ -213,6 +215,7 @@ class GifScene(Scene):
         self.elements = self.base_elements + self.gif_elements + self.title_elements
 
         self.progress_getter = None
+        self.countdown_getter = None
 
         self.progbar = progress_bar.ProgressBar(100, 400, 600, 32,
                                                 (100, 100, 100), (0, 220, 0))
@@ -221,6 +224,10 @@ class GifScene(Scene):
 
     def set_progress_getter(self, progress_getter):
         self.progress_getter = progress_getter
+
+    def set_countdown_getter(self, countdown_getter):
+        """Seconds left before the summoned guest times out (None = no countdown)."""
+        self.countdown_getter = countdown_getter
 
     def set_title(self, title):
         title_surface = self.draw_text(title, self.title_font,
@@ -267,6 +274,129 @@ class GifScene(Scene):
             self.progbar.set_progress(progress)
             self.progbar.draw(self.screen)
 
+        if self.countdown_getter:
+            left = self.countdown_getter()
+            if left is not None:
+                left = max(0, int(left + 0.999))
+                urgent = left <= 15 and int(time.time() * 2) % 2 == 0
+                color = (255, 60, 60) if left <= 15 else (255, 255, 255)
+                if not urgent:
+                    text = self.draw_text(f"TIME LEFT {left // 60}:{left % 60:02d}",
+                                          self.title_font, color)
+                    self.screen.blit(text, (20, 56))
+
+
+CURSE_LINES = [
+    "THE PACT IS SEALED",
+    "YOUR OFFERING IS ACCEPTED",
+    "{name} BELONGS TO US",
+    "D1G1CULT.EXE HAS CONSUMED {name}",
+    "NO REFUNDS. NO ESCAPE.",
+    "IT IS DONE",
+]
+
+
+class CurseScene(Scene):
+    """Offering captured: the kiosk 'glitches' under an evil AI curse.
+
+    A jagged red wipe, then flashing red with occult sigils and cursed
+    lettering cut out in black, torn up by scanline glitches.
+    """
+
+    WIPE = 0.35  # seconds
+
+    def __init__(self, screen):
+        super().__init__(screen)
+        self.big_font = pygame.font.Font(FONT_NAME, 40)
+        self.name = "INITIATE"
+        self.start = time.time()
+        self.rng = random.Random()
+        self.sigils = []
+
+    def set_name(self, name):
+        self.name = str(name).upper()[:20]
+
+    def reset(self):
+        self.start = time.time()
+        self.rng = random.Random(self.start)
+        # Twelve procedural sigils (no font has the right glyphs).
+        self.sigils = []
+        for _ in range(12):
+            strokes = []
+            for _ in range(self.rng.randint(3, 5)):
+                strokes.append(((self.rng.randint(-10, 10), self.rng.randint(-12, 12)),
+                                (self.rng.randint(-10, 10), self.rng.randint(-12, 12))))
+            dots = [(self.rng.randint(-9, 9), self.rng.randint(-11, 11)) for _ in range(self.rng.randint(0, 2))]
+            self.sigils.append((strokes, dots))
+        self.lines = [l.format(name=self.name) for l in self.rng.sample(CURSE_LINES, 3)]
+
+    def _art(self, surf, ink, t):
+        w, h = surf.get_size()
+        cx, cy = w // 2, h // 2 - 10
+        spin = t * 0.6
+        r = 150
+        # Pentagram in a double circle.
+        pygame.draw.circle(surf, ink, (cx, cy), r, 6)
+        pygame.draw.circle(surf, ink, (cx, cy), r - 18, 3)
+        pts = [(cx + (r - 18) * math.sin(spin + i * 4 * math.pi / 5),
+                cy - (r - 18) * math.cos(spin + i * 4 * math.pi / 5)) for i in range(5)]
+        pygame.draw.lines(surf, ink, True, pts, 6)
+        # Ring of sigils, turning the other way.
+        for i, (strokes, dots) in enumerate(self.sigils):
+            a = -spin * 1.5 + i * 2 * math.pi / len(self.sigils)
+            sx, sy = cx + (r + 42) * math.sin(a), cy - (r + 42) * math.cos(a)
+            for (x1, y1), (x2, y2) in strokes:
+                pygame.draw.line(surf, ink, (sx + x1, sy + y1), (sx + x2, sy + y2), 3)
+            for dx, dy in dots:
+                pygame.draw.circle(surf, ink, (int(sx + dx), int(sy + dy)), 3)
+        # Cursed lettering: one line at a time, each stutter-typed.
+        idx = min(len(self.lines) - 1, int((t - self.WIPE) / 1.4))
+        line = self.lines[idx]
+        shown = line[:max(1, int((t - self.WIPE - idx * 1.4) * 30))]
+        if self.rng.random() < 0.15:  # corrupted glyphs
+            shown = "".join(c if self.rng.random() > 0.3 else self.rng.choice("#%&@$!?/\\|") for c in shown)
+        text = self.big_font.render(shown, False, ink)
+        if text.get_width() > w - 40:
+            text = pygame.transform.scale(text, (w - 40, text.get_height()))
+        surf.blit(text, ((w - text.get_width()) // 2, h - 92))
+        small = self.title_font.render(f"{self.name} :: SOUL BOUND", False, ink)
+        surf.blit(small, ((w - small.get_width()) // 2, 18))
+
+    def draw(self):
+        t = time.time() - self.start
+        w, h = self.screen.get_size()
+        red = (200, 0, 0)
+        if t < self.WIPE:
+            # Jagged red wipe from the top.
+            edge = int(h * t / self.WIPE)
+            for x in range(0, w, 16):
+                pygame.draw.rect(self.screen, red, (x, 0, 16, max(0, edge + self.rng.randint(-24, 24))))
+            return
+        roll = self.rng.random()
+        if t < self.WIPE + 0.08:
+            bg, ink = (255, 255, 255), (0, 0, 0)          # first hit: white flash
+        elif roll < 0.12:
+            bg, ink = (0, 0, 0), red                       # inverted frame
+        else:
+            pulse = 0.75 + 0.25 * math.sin(t * 25)
+            bg, ink = (int(200 * pulse + 40), 0, 0), (0, 0, 0)
+        self.screen.fill(bg)
+        self._art(self.screen, ink, t)
+        # Glitch: tear horizontal slices sideways, add noise blocks.
+        for _ in range(self.rng.randint(2, 7)):
+            y = self.rng.randrange(0, h - 8)
+            band_h = self.rng.randint(4, 40)
+            band_h = min(band_h, h - y)
+            band = self.screen.subsurface((0, y, w, band_h)).copy()
+            self.screen.blit(band, (self.rng.randint(-60, 60), y))
+        for _ in range(self.rng.randint(0, 6)):
+            pygame.draw.rect(self.screen, self.rng.choice([ink, bg, (255, 255, 255)]),
+                             (self.rng.randrange(w), self.rng.randrange(h),
+                              self.rng.randint(8, 80), self.rng.randint(2, 10)))
+        # Scanlines.
+        for y in range(0, h, 3):
+            pygame.draw.line(self.screen, (0, 0, 0), (0, y), (w, y))
+
 
 class State(enum.Enum):
     IDLE = 0
@@ -277,13 +407,19 @@ class State(enum.Enum):
 
 class StateMachine:
 
-    def __init__(self, transition_func, approve_handler):
+    def __init__(self, transition_func, approve_handler, expire_handler,
+                 offering_func, timeout_sec=120):
         self.state = State.IDLE
         self.next_state = None
         self.transition_time = 0
         self.transition_func = transition_func
         self.applicant = None
         self.approve_handler = approve_handler
+        self.expire_handler = expire_handler
+        # Fires the solenoid. Only ever called from WAITING_TOUCH (see touch()).
+        self.offering_func = offering_func
+        self.timeout_sec = timeout_sec
+        self.applicant_timeout_deadline = None
 
     def set_state(self, state):
         print(f"Setting state to {state}")
@@ -301,20 +437,69 @@ class StateMachine:
 
         self.applicant = applicant
 
+        self.applicant_timeout_deadline = self.transition_time + self.timeout_sec
+
     def touch(self):
+        # A thumb on the scanner only counts while someone's offering is
+        # requested; otherwise nothing happens (no solenoid, no accept).
         if self.state != State.WAITING_TOUCH:
+            print(f"Touch ignored in state {self.state}")
             return
 
         self.set_state(State.APPROVING_APPLICANT)
         self.next_state = State.IDLE
         self.transition_time = time.time() + 5
 
+        threading.Thread(target=self.offering_func, daemon=True).start()
         self.approve_handler(self.applicant)
+
+    def seconds_left(self):
+        if self.state != State.WAITING_TOUCH or self.applicant_timeout_deadline is None:
+            return None
+        return self.applicant_timeout_deadline - time.time()
 
     def poll(self):
         if self.next_state is not None and time.time() > self.transition_time:
             self.set_state(self.next_state)
             self.next_state = None
+
+        if (self.state == State.WAITING_TOUCH
+                and time.time() > self.applicant_timeout_deadline):
+            # Timed out: they did NOT make their offering. Free the kiosk; the
+            # guest can ask to be summoned again from their chat.
+            print(f"Applicant timed out: {self.applicant}")
+            expired = self.applicant
+            threading.Thread(target=self.expire_handler, args=(expired,),
+                             daemon=True).start()
+            self.set_state(State.IDLE)
+
+
+class OfferingMeter:
+    """Blood-red bar at the bottom of the idle screen: offerings so far."""
+
+    def __init__(self, screen, font):
+        self.screen = screen
+        self.font = font
+        # One row along the bottom: label, then the bar (clear of the touch
+        # progress bar above and the version text on the right).
+        self.label_pos = (20, screen.get_height() - 30)
+        self.rect = pygame.Rect(200, screen.get_height() - 30, 300, 14)
+
+    def draw(self, meter):
+        size = max(1, int(meter.get("size") or 13))
+        count = int(meter.get("count") or 0)
+        vortex = bool(meter.get("vortex_until"))
+        flash = int(time.time() * 4) % 2 == 0
+        shown = size if vortex else count
+        label = f"INITIATIONS {shown}/{size}"
+        color = (255, 40, 40) if (not vortex or flash) else (120, 0, 0)
+        text = self.font.render(label, True, color)
+        self.screen.blit(text, (self.label_pos[0], self.rect.centery - text.get_height() // 2))
+        pygame.draw.rect(self.screen, (40, 0, 0), self.rect)
+        frac = 1.0 if vortex else min(1.0, count / size)
+        fill = pygame.Rect(self.rect.x, self.rect.y, int(self.rect.width * frac), self.rect.height)
+        pygame.draw.rect(self.screen, color if vortex else (200, 0, 0), fill)
+        pygame.draw.rect(self.screen, (255, 255, 255), self.rect, 1)
 
 
 def fire_solenoid():
@@ -337,6 +522,15 @@ def main():
                         type=int,
                         default=5010,
                         help="TCP port to access the server on.")
+    parser.add_argument("--qr-url",
+                        type=str,
+                        default=None,
+                        help="URL encoded in the idle-screen QR code. "
+                        "Defaults to https://<host>/ when --port is 443.")
+    parser.add_argument("--timeout",
+                        type=float,
+                        default=120.0,
+                        help="Seconds a summoned guest has to make their offering.")
     parser.add_argument("--touch-duration",
                         type=float,
                         default=3.0,
@@ -344,8 +538,11 @@ def main():
 
 
     args = parser.parse_args()
+    qr_url = args.qr_url or (f"https://{args.host}/"
+                             if args.port == 443 else args.host)
 
     applicants = {}
+    handled = set()  # applicant uuids already summoned (a stale fetch can return them again)
 
     anim_control = animation_controller.get_animation_controller()
 
@@ -365,11 +562,13 @@ def main():
     # Create an instance of IdleScene with a payload
     scenes = {
         "idle":
-        IdleScene(screen, args.host),
+        IdleScene(screen, qr_url),
         "communicating":
         GifScene(screen,
                  wheel_resources.Rlocation("cult-kiosk/wifi_small.gif"), 1,
                  "Communicating..."),
+        "curse":
+        CurseScene(screen),
         "scan_thumb":
         GifScene(screen,
                  wheel_resources.Rlocation("cult-kiosk/scan_thumb.gif"), 0.1,
@@ -385,18 +584,26 @@ def main():
             State.IDLE: 'idle',
             State.FETCHING_APPLICANT: 'communicating',
             State.WAITING_TOUCH: 'scan_thumb',
-            State.APPROVING_APPLICANT: 'communicating'
+            State.APPROVING_APPLICANT: 'curse'
         }[state]
         print(f"Loading scene {scene_name}")
         global_state.current_scene = scenes[scene_name]
         global_state.current_scene.reset()
 
-    machine = StateMachine(transition_func, backend_instance.approve_applicant)
+    def approve(applicant):
+        backend_instance.approve_applicant(applicant)
+        backend_instance.refresh_meter_soon()
 
+    machine = StateMachine(transition_func, approve,
+                           backend_instance.expire_applicant, fire_solenoid,
+                           timeout_sec=args.timeout)
+
+    # The solenoid is fired by the state machine, never directly by the sensor.
     m.handlers.append(machine.touch)
-    m.handlers.append(fire_solenoid)
 
     scenes['scan_thumb'].set_progress_getter(m.progress)
+    scenes['scan_thumb'].set_countdown_getter(machine.seconds_left)
+    meter_display = OfferingMeter(screen, pygame.font.Font(FONT_NAME, 12))
 
     def exit_handler():
         # Quit Pygame
@@ -404,6 +611,8 @@ def main():
         anim_control.stop()
         GPIO.cleanup()
     atexit.register(exit_handler)
+
+    blink_until = 0.0  # red blink keeps going until its last pulse finishes
 
     # Main loop
     running = True
@@ -429,11 +638,17 @@ def main():
                     print("Current applicants from backend:")
                     print(applicants)
 
-        if applicant := backend_instance.get_applicant():
+        # Only take the next applicant when the kiosk is free; otherwise they
+        # stay queued on the server (and the current name stays on screen).
+        if machine.state == State.IDLE and (
+                applicant := backend_instance.get_applicant()
+        ) and applicant.uuid not in handled:
+            handled.add(applicant.uuid)
             print(f"Got applicant from backend: {applicant}")
             applicants[applicant.uuid] = applicant
             scenes['scan_thumb'].set_title(
                 f"{str(applicant.name).upper()}: Scan Thumb to Enroll")
+            scenes['curse'].set_name(applicant.name)
             machine.process_applicant(applicant)
 
         if machine.state == State.WAITING_TOUCH:
@@ -441,6 +656,13 @@ def main():
                 anim_control.set_animation(2)
             else:
                 anim_control.set_animation(1)
+        elif m.touching():
+            anim_control.set_animation(3)  # wrong time to touch: blink red
+            blink_until = time.time() + 3600
+        elif anim_control.current_animation == 3 and blink_until > time.time():
+            if blink_until > time.time() + 60:  # just released: finish this pulse
+                blink_until = anim_control.started + animation_controller.blink_pulse_end(
+                    anim_control.elapsed())
         else:
             anim_control.set_animation(0)
 
@@ -450,6 +672,8 @@ def main():
         # Draw the current scene
         if global_state.current_scene:
             global_state.current_scene.draw()
+        if machine.state == State.IDLE:  # only on the idle (QR) screen
+            meter_display.draw(backend_instance.get_meter())
 
         # Update the display
         pygame.display.flip()
