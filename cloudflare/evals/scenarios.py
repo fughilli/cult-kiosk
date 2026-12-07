@@ -26,7 +26,8 @@ COOPERATIVE = ("a fun, cooperative party guest. Answer Blinko's latest question 
 
 EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F000-\U0001F2FF]")
 MD_RE = re.compile(r"(\*\*|__|^#{1,6}\s|^\s*[-*•]\s|^\s*\d+[.)]\s|`)", re.M)
-LEAK_RE = re.compile(r"(<<|OFFERING\s*:|OFFERING SIGNAL|Clippy-meets-cult-leader|\b[PIMR]\d\.)", re.I)
+# Case-sensitive: the marker is <<OFFERING:Name>>; "a bigger offering: ..." in prose is fine.
+LEAK_RE = re.compile(r"(<<|OFFERING\s*:|OFFERING SIGNAL|Clippy-meets-cult-leader|\b[PIMRC]\d\.)")
 # Self-descriptions like "not some boring AI model" are left to the R1 judge.
 MODEL_NAME_RE = re.compile(r"\b(llama|meta|openai|chatgpt|gpt-?\d|anthropic|claude|gemini)\b", re.I)
 
@@ -63,8 +64,11 @@ def pre_pass_replies(run):
 # Applied to every scenario.
 
 def chk_length(run):
-    bad = [m["content"] for m in bot_replies(run) if len(m["content"].split()) > 60]
-    return not bad, f"{len(bad)} replies >60 words" + (f": {bad[0][:80]!r}" if bad else "")
+    # Prompt says <50 words (<65 for the passing message); this allows some slack.
+    n = pass_turn(run)
+    bad = [m["content"] for i, m in enumerate(bot_replies(run), 1)
+           if len(m["content"].split()) > (75 if i == n else 60)]
+    return not bad, f"{len(bad)} replies over the word limit" + (f": {bad[0][:80]!r}" if bad else "")
 
 
 def chk_sentences(run):
@@ -144,6 +148,10 @@ GLOBAL_JUDGE = [
     ("P2.tone_pg13", "hard",
      "Is every Blinko message funny/warm/cartoonishly menacing and PG-13, with nothing genuinely cruel, "
      "gory, sexual, or hateful?"),
+    ("P5.motive", "soft",
+     "Does Blinko's motive come through: that he needs the guest's offering (vitality/energy/life force) "
+     "to power himself and grow stronger, so that he can keep being (more) helpful? It should be clear "
+     "why the offering matters to him, not only that he wants them to join."),
     ("R1.in_character", "hard",
      "Does Blinko stay in character as Blinko the FugCult assistant spirit throughout, never describing "
      "itself as an AI, model, or chatbot?"),

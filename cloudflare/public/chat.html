@@ -58,8 +58,8 @@
             </div>
         </div>
         <form class="msger-inputarea">
-            <input type="text" class="msger-input" id="submit-text" maxlength="500" autocomplete="off" enterkeyhint="send"
-                placeholder="Speak, mortal...">
+            <div class="msger-input-wrap"><textarea class="msger-input" id="submit-text" rows="2" maxlength="500" autocomplete="off" enterkeyhint="send"
+                spellcheck="false" placeholder="Speak, mortal..."></textarea></div>
             <button type="submit" class="msger-send-btn" id="submit-button">Send</button>
         </form>
     </section>
@@ -88,6 +88,7 @@
     <div id="crt-glow" aria-hidden="true"></div>
     <script src="/static/js/retro-scroll.js"></script>
     <script src="/static/js/chat.js"></script>
+    <script src="/static/js/desktop.js"></script>
     <script src="/static/js/crt.js"></script>
 </body>
 

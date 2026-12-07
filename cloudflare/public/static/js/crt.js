@@ -260,6 +260,10 @@
 
   function syncViewport() {
     const vv = window.visualViewport;
+    // Keyboard up (a hook for styling; the taskbar stays put).
+    const kb = useVK() ? !!(vk.boundingRect && vk.boundingRect.height > 0)
+      : isIOS && vv ? vv.height < window.innerHeight * 0.75 : false;
+    root.classList.toggle("kb-open", kb);
     if (useVK()) {
       const r = vk.boundingRect;
       const h = r && r.height > 0 ? Math.min(window.innerHeight, r.y) : window.innerHeight;
@@ -330,6 +334,19 @@
       clearTimeout(settle);
       settle = setTimeout(powerOn, 200); // wait for the keyboard animation to finish
     }
+
+    // Desktop "Shut Down": switch off, run onDark while the tube is dark, back on.
+    window.CRT = {
+      cycle(onDark, darkMs = 700) {
+        if (reduceMotion) { if (onDark) onDark(); return; }
+        cycling = true;
+        offAt = performance.now();
+        root.classList.remove("crt-on");
+        root.classList.add("crt-off");
+        clearTimeout(settle);
+        settle = setTimeout(() => { if (onDark) onDark(); powerOn(); }, offMs() + darkMs);
+      },
+    };
 
     window.addEventListener("resize", onChange);
     if (useVK()) vk.addEventListener("geometrychange", onChange);

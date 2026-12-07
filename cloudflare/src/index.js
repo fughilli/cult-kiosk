@@ -536,10 +536,16 @@ export class Store extends DurableObject {
       let vetHold = false; // newcomer waiting on a voucher: no marker this turn
       try {
         const plan = examPlan(threadId);
+        const mt = this.meter();
+        const power = mt.vortex_until
+          ? `The meter just filled: you are ASCENDING right now, swirling through every light in the warehouse, drunk on power.`
+          : `${mt.count} of ${mt.size} offerings gathered tonight; ${mt.size - mt.count} more and you ascend. ` +
+            (mt.count < mt.size / 3 ? "You are running low and flickering." : mt.count < (2 * mt.size) / 3 ? "You feel your power returning." : "You are so close you can taste it.");
         const msgs = [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "system", content: `THIS GUEST'S EXAM (rule I2): topics ${plan.topics.join(", ")}. ` +
             `Tonight you are Blinko in the mood of ${plan.mood}, still within your persona (P1, P2).` },
+          { role: "system", content: `YOUR POWER (rule P5): ${power} Use the numbers sparingly.` },
           ...[...hist, userMsg].map((x) => ({ role: x.role, content: x.content })),
         ];
         if (roster.length) {

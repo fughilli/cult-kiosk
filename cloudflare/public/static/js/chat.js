@@ -67,24 +67,47 @@
   caret.className = "msger-caret";
   caret.hidden = true;
   form.appendChild(caret);
-  const measure = document.createElement("canvas").getContext("2d");
+  // Where the cursor is: lay the text out in a hidden copy of the field (same
+  // font, width and wrapping) and find a marker after the text before it.
+  const mirror = document.createElement("div");
+  mirror.className = "msger-input msger-input-mirror";
+  mirror.setAttribute("aria-hidden", "true");
+  form.appendChild(mirror);
+  const marker = document.createElement("span");
   function placeCaret() {
     if (document.activeElement !== input) { caret.hidden = true; return; }
-    const cs = getComputedStyle(input);
-    measure.font = `${cs.fontSize} ${cs.fontFamily}`;
-    const pos = input.selectionStart == null ? input.value.length : input.selectionStart;
     const g = (window.CRT_GRID && window.CRT_GRID.g) || 3;
-    const w = Math.round(measure.measureText(input.value.slice(0, pos)).width / g) * g;
-    const pad = parseFloat(cs.paddingLeft);
-    const x = Math.min(pad + w - input.scrollLeft, input.clientWidth - pad);
+    const pos = input.selectionStart == null ? input.value.length : input.selectionStart;
+    mirror.style.width = `${input.offsetWidth}px`;
+    mirror.textContent = input.value.slice(0, pos);
+    marker.textContent = "\u200b";
+    mirror.appendChild(marker);
+    const x = Math.round(marker.offsetLeft / g) * g;
+    // The marker's box is the font's full height; centre it on its 9g line.
+    const lineTop = marker.offsetTop + (marker.offsetHeight - 9 * g) / 2;
+    // Scroll by whole lines (two visible), keeping the cursor's line in view.
+    const LH = 9 * g, line = Math.max(0, Math.round(lineTop / LH));
+    let first = Math.round(input.scrollTop / LH);
+    if (line < first) first = line;
+    if (line > first + 1) first = line - 1;
+    if (Math.abs(input.scrollTop - first * LH) > 0.5) input.scrollTop = first * LH;
+    const y = Math.round((lineTop + g - first * LH) / g) * g;
     caret.style.left = `${input.offsetLeft + x}px`;
-    caret.style.top = `${input.offsetTop + 3 * g}px`;
-    caret.hidden = false;
+    caret.style.top = `${input.offsetTop + y}px`;
+    caret.hidden = y < 0 || y + 8 * g > input.clientHeight + g / 2;
+    if (caret.hidden) return;
     caret.style.animation = "none";
     void caret.offsetWidth; // restart the blink so it's solid while typing
     caret.style.animation = "";
   }
-  for (const ev of ["focus", "blur", "input", "keyup", "click", "select"]) input.addEventListener(ev, placeCaret);
+  for (const ev of ["focus", "blur", "input", "keyup", "click", "select", "scroll"]) input.addEventListener(ev, placeCaret);
+  // Enter sends (the phone keyboard's key says "Send"); Shift+Enter is a new line.
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
   document.addEventListener("selectionchange", placeCaret);
   window.addEventListener("resize", placeCaret);
 

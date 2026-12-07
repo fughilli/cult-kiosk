@@ -63,14 +63,24 @@
   let drag = null;
   chat.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse") return;
-    drag = { id: e.pointerId, y: e.clientY, top: chat.scrollTop };
+    // Touches are cancelled above (keeps the keyboard up), which also cancels
+    // taps on buttons in the chat ("Summon me again"): press those ourselves.
+    const btn = e.target.closest && e.target.closest("button");
+    drag = { id: e.pointerId, y: e.clientY, top: chat.scrollTop, btn, moved: false };
     chat.setPointerCapture(e.pointerId);
   });
   chat.addEventListener("pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
+    if (Math.abs(e.clientY - drag.y) > LINE / 2) drag.moved = true;
     setTop(snapLine(drag.top - (e.clientY - drag.y)));
   });
-  const endDrag = () => { drag = null; };
+  const endDrag = (e) => {
+    const d = drag;
+    drag = null;
+    if (!d || e.type !== "pointerup" || d.moved || !d.btn || d.btn.disabled) return;
+    const r = d.btn.getBoundingClientRect();
+    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) d.btn.click();
+  };
   chat.addEventListener("pointerup", endDrag);
   chat.addEventListener("pointercancel", endDrag);
 
